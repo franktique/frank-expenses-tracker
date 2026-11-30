@@ -19,6 +19,7 @@ import {
   TrendingUp,
   Wallet,
   CreditCardIcon,
+  Scale,
 } from 'lucide-react';
 import { ExpenseFormDialog } from '@/components/expense-form-dialog';
 import { useAuth } from '@/lib/auth-context';
@@ -43,6 +44,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useBudget } from '@/context/budget-context';
 import { formatCurrency } from '@/lib/utils';
+import { calculateCashObligationBalance } from '@/types/dashboard';
 import { Button } from '@/components/ui/button';
 import {
   CategoryExpensesChart,
@@ -129,7 +131,13 @@ export function DashboardView() {
         return bValue - aValue;
       }
     });
-  }, [dashboardData?.budgetSummary, excludedCategories, showOnlyUnpaid, sortBy, sortDirection]);
+  }, [
+    dashboardData?.budgetSummary,
+    excludedCategories,
+    showOnlyUnpaid,
+    sortBy,
+    sortDirection,
+  ]);
 
   // Memoized filtered budget summary (unsorted) for calculations
   const filteredBudgetSummary = useMemo(() => {
@@ -499,6 +507,12 @@ export function DashboardView() {
   // Income remains unfiltered as incomes table has no category association
   const filteredBalance = totalIncome - filteredTotalCashDebitExpenses;
 
+  // Ignora exclusiones y filtros: debe reflejar la posición real de caja
+  const cashPosition = calculateCashObligationBalance(
+    totalIncome,
+    budgetSummary
+  );
+
   // Count of visible (non-excluded) categories
   const filteredCategoryCount = filteredBudgetSummary.length;
 
@@ -524,7 +538,9 @@ export function DashboardView() {
           <TabsTrigger value="cumulative">Gastos Acumulados</TabsTrigger>
           <TabsTrigger value="categories">Por Categoría</TabsTrigger>
           <TabsTrigger value="history">Historial</TabsTrigger>
-          <TabsTrigger value="overexpense-history">Exceso Histórico</TabsTrigger>
+          <TabsTrigger value="overexpense-history">
+            Exceso Histórico
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="summary" className="mt-6">
@@ -588,7 +604,9 @@ export function DashboardView() {
                   {formatCurrency(filteredBalance)}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {totalIncome > filteredTotalExpenses ? 'Superávit' : 'Déficit'}
+                  {totalIncome > filteredTotalExpenses
+                    ? 'Superávit'
+                    : 'Déficit'}
                 </p>
               </CardContent>
             </Card>
@@ -601,7 +619,33 @@ export function DashboardView() {
                 <Wallet className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{filteredCategoryCount}</div>
+                <div className="text-2xl font-bold">
+                  {filteredCategoryCount}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card title="Ingresos − presupuestos en efectivo − gastos en efectivo sin presupuesto (incluye pendientes, ignora filtros)">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Disponible Efectivo
+                </CardTitle>
+                <Scale className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div
+                  className={`text-2xl font-bold ${
+                    cashPosition.balance >= 0
+                      ? 'text-green-600 dark:text-green-400'
+                      : 'text-red-600 dark:text-red-400'
+                  }`}
+                >
+                  {formatCurrency(cashPosition.balance)}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {cashPosition.balance >= 0 ? 'A favor' : 'Sobregiro'} •
+                  Obligaciones: {formatCurrency(cashPosition.obligations)}
+                </p>
               </CardContent>
             </Card>
           </div>

@@ -103,6 +103,26 @@ export function calculateBudgetTotals(
 }
 
 /**
+ * Saldo de caja del periodo: ingresos menos obligaciones en efectivo/débito.
+ * Una categoría con presupuesto en efectivo aporta su presupuesto (gaste más o
+ * menos); una sin presupuesto en efectivo aporta lo gastado en efectivo/débito.
+ */
+export function calculateCashObligationBalance(
+  totalIncome: number,
+  budgetSummary: BudgetSummaryItem[]
+): { obligations: number; balance: number } {
+  const obligations = budgetSummary.reduce(
+    (sum, item) =>
+      sum +
+      (item.cash_debit_budget > 0
+        ? item.cash_debit_budget
+        : item.cash_amount + item.debit_amount),
+    0
+  );
+  return { obligations, balance: totalIncome - obligations };
+}
+
+/**
  * Utility function to verify that split budget totals equal expected amount
  * Requirements 2.3 - ensures sum of credit and cash/debit budgets equals total budget
  */
@@ -220,10 +240,7 @@ export interface HistoricalCategoryRow {
 export interface HistoricalData {
   periods: HistoricalPeriodInfo[];
   categories: HistoricalCategoryRow[];
-  totals: Record<
-    string,
-    { credit_amount: number; cash_debit_amount: number }
-  >;
+  totals: Record<string, { credit_amount: number; cash_debit_amount: number }>;
 }
 
 // ─── Historical Overexpense (Exceso Histórico Tab) ───

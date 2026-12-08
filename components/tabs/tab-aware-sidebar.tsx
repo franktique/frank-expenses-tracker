@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarRange,
   Calculator,
+  Columns3,
   CreditCard,
   Database,
   DollarSign,
@@ -45,6 +46,12 @@ export function TabAwareSidebar() {
     }
     if (path === '/simular') {
       return pathname === '/simular' || pathname.startsWith('/simular/');
+    }
+    if (path === '/simular-columnar') {
+      return (
+        pathname === '/simular-columnar' ||
+        pathname.startsWith('/simular-columnar/')
+      );
     }
     return pathname === path;
   };
@@ -101,6 +108,7 @@ export function TabAwareSidebar() {
     { path: '/agrupadores', title: 'Agrupadores', icon: LayersIcon },
     { path: '/estudios', title: 'Estudios', icon: BookOpen },
     { path: '/simular', title: 'Simular', icon: Zap },
+    { path: '/simular-columnar', title: 'Plan columnar', icon: Columns3 },
     {
       path: '/dashboard/groupers',
       title: 'Dashboard Agrupadores',
@@ -216,6 +224,12 @@ export function EnhancedTabAwareSidebar() {
     }
     if (path === '/simular') {
       return pathname === '/simular' || pathname.startsWith('/simular/');
+    }
+    if (path === '/simular-columnar') {
+      return (
+        pathname === '/simular-columnar' ||
+        pathname.startsWith('/simular-columnar/')
+      );
     }
     return pathname === path;
   };

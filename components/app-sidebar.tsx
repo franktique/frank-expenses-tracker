@@ -5,6 +5,7 @@ import {
   BookOpen,
   CalendarRange,
   Calculator,
+  Columns3,
   ClipboardList,
   CreditCard,
   Database,
@@ -66,6 +67,12 @@ export function AppSidebar() {
     }
     if (path === '/simular') {
       return pathname === '/simular' || pathname.startsWith('/simular/');
+    }
+    if (path === '/simular-columnar') {
+      return (
+        pathname === '/simular-columnar' ||
+        pathname.startsWith('/simular-columnar/')
+      );
     }
     if (path === '/simular-prestamos') {
       return (
@@ -369,6 +376,18 @@ export function AppSidebar() {
               <Link href="/simular">
                 <Zap className="h-4 w-4" />
                 <span>Simular</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={isActive('/simular-columnar')}
+              tooltip="Plan columnar"
+            >
+              <Link href="/simular-columnar">
+                <Columns3 className="h-4 w-4" />
+                <span>Plan columnar</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

@@ -1,4 +1,6 @@
 import * as XLSX from 'xlsx';
+import type { ColumnarExportModel } from './columnar-plan/export-model';
+import { monthKeyToIso } from './columnar-plan/months';
 
 /**
  * Export data structure for simulation
@@ -57,7 +59,10 @@ function formatCurrency(value: number): string {
  * Apply Excel currency formatting to a cell
  * Uses Excel number format code for Colombian Peso
  */
-function applyCurrencyFormat(sheet: XLSX.WorkSheet, cellAddress: string): void {
+export function applyCurrencyFormat(
+  sheet: XLSX.WorkSheet,
+  cellAddress: string
+): void {
   if (!sheet[cellAddress]) return;
 
   // Ensure cell type is numeric
@@ -485,4 +490,61 @@ export async function exportSimulationToExcel(
     console.error('Error exporting simulation to Excel:', error);
     throw error;
   }
+}
+
+/**
+ * Libro de una sola hoja con el plan columnar. Solo valores numéricos (nunca
+ * fórmulas); las celdas vacías no se escriben.
+ */
+export function generateColumnarPlanExcel(
+  model: ColumnarExportModel
+): XLSX.WorkBook {
+  const sheet: XLSX.WorkSheet = {};
+  const put = (r: number, c: number, cell: XLSX.CellObject) => {
+    sheet[XLSX.utils.encode_cell({ r, c })] = cell;
+  };
+  const putMoney = (r: number, c: number, cents: bigint | null) => {
+    if (cents === null) return;
+    const address = XLSX.utils.encode_cell({ r, c });
+    put(r, c, { t: 'n', v: Number(cents) / 100 });
+    applyCurrencyFormat(sheet, address);
+  };
+
+  model.headers.forEach((h, c) => put(0, c, { t: 's', v: h }));
+  model.rows.forEach((row, i) => {
+    const r = i + 1;
+    put(r, 0, { t: 's', v: row.label });
+    row.values.forEach((v, c) => putMoney(r, c + 1, v));
+    putMoney(r, row.values.length + 1, row.total);
+    putMoney(r, row.values.length + 2, row.average);
+  });
+
+  sheet['!ref'] = XLSX.utils.encode_range({
+    s: { r: 0, c: 0 },
+    e: { r: model.rows.length, c: model.headers.length - 1 },
+  });
+  sheet['!cols'] = [
+    { wch: 32 },
+    ...model.headers.slice(1).map(() => ({ wch: 14 })),
+  ];
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, 'Plan');
+  return workbook;
+}
+
+/** `<nombre>-YYYY-MM_YYYY-MM.xlsx` con el nombre saneado y recortado a 80. */
+export function generateColumnarPlanFilename(
+  name: string,
+  firstMonthKey: number,
+  lastMonthKey: number
+): string {
+  const base = name
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
+    .trim();
+  return `${base || 'plan'}-${monthKeyToIso(firstMonthKey)}_${monthKeyToIso(lastMonthKey)}.xlsx`;
 }

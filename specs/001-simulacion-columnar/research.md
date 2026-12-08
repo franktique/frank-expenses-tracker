@@ -167,7 +167,7 @@ Cada sección sigue el formato *Decision / Rationale / Alternatives considered*.
 - Colapsar años reduce las columnas renderizadas.
 - **Criterio de salida**: si la medición del quickstart (60 meses × 80 filas, perfil de React DevTools) supera 200 ms por edición o se ven saltos al desplazar, se agrega `@tanstack/react-virtual` para virtualizar filas. Queda registrado como contingencia y no como trabajo base.
 
-**Resultado de la medición**: pendiente (lo anota la tarea T064 y lo traslada T105 al design doc).
+**Resultado de la medición** (T064): no se pudo usar el Profiler de React DevTools (sesión sin navegador), así que se midió con un benchmark Jest/jsdom: `components/columnar-plan/__tests__/columnar-grid-perf.test.tsx`. Plan de 60 meses × 80 filas (4 800 celdas, 5 columnas "Total <año>" + Total/Promedio); cada edición ejecuta `computePlanTotals` + re-render de la grilla dentro de `act()`. Cinco ediciones: 90,8 / 96,1 / 104,8 / 74,8 / 77,8 ms (mediana ≈ 91 ms) < 200 ms. **No se aplicó la contingencia**: no se agregó `@tanstack/react-virtual`. Limitación: jsdom no mide layout ni pintado del navegador; la verificación visual con el Profiler (quickstart §4) y el desplazamiento fluido siguen pendientes de confirmarse a mano. El test falla si la mediana supera 200 ms.
 
 **Alternatives considered**: AG Grid / Handsontable (pesadas, licencias y estilo ajeno a shadcn); `react-window` desde el inicio (complica el sticky de 3 ejes y no hace falta con ~5 000 celdas).
 

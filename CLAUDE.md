@@ -54,7 +54,7 @@ WHERE (${fundId}::text IS NULL OR e.source_fund_id = ${fundId})
 
 ### Migrations run as API routes, not a CLI
 
-There is no migration runner. Each schema change is a `app/api/migrate-*/route.ts` endpoint (31 of them) that you hit once, with matching `.sql` / rollback / README files in `scripts/`. Endpoints are idempotent; some expose `GET`, some `POST` — check the route before calling.
+There is no migration runner. Each schema change is a `app/api/migrate-*/route.ts` endpoint (36 of them) that you hit once, with matching `.sql` / rollback / README files in `scripts/`. Endpoints are idempotent; some expose `GET`, some `POST` — check the route before calling.
 
 ```bash
 curl -X POST http://localhost:3000/api/setup-db          # initial schema
@@ -100,6 +100,7 @@ Beyond core budgeting, each of these is a page under `app/`, an API group under 
 |---|---|---|
 | Groupers & studies | `/agrupadores`, `/estudios` | `types/estudios.ts` |
 | Simulations (with subgroups & templates) | `/simular` | `types/simulation.ts`, `lib/subgroup-*.ts` |
+| Plan columnar (multi-month simulation grid) | `/simular-columnar` | `types/columnar-plan.ts`, `lib/columnar-plan/` |
 | Loan / investment / interest-rate simulators | `/simular-prestamos`, `/simular-inversiones`, `/simular-tasas` | `lib/loan-calculations.ts`, `lib/invest-calculations.ts`, `lib/interest-rate-calculations.ts` |
 | Credit cards | `/tarjetas-credito` | `types/credit-cards.ts` |
 | Debt tracking | `/seguimiento-deudas` | `lib/debt-tracking-calculations.ts` |

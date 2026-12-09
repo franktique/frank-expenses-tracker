@@ -40,21 +40,23 @@ PK `(category_id, period_id)`; índice por `period_id`. La existencia de la fila
 
 | Método              | Ruta                                 | Descripción                                                                                                                |
 | ------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `PUT`               | `/api/dashboard/payment-completions` | Body `{category_id, period_id, completed}`. Idempotente. 200 / 400 / 404 (categoría) / 409 (no es el periodo activo) / 500 |
+| `PUT`               | `/api/dashboard/payment-completions` | Body `{category_id, period_id, completed}`. Idempotente. 200 / 400 / 404 (categoría o periodo) / 500 |
 | `GET`               | `/api/dashboard`                     | Agrega `completedCategoryIds: string[]` (vacío si no hay periodo activo o la tabla no existe)                              |
 | `GET\|POST\|DELETE` | `/api/migrate-payment-completions`   | Crea (idempotente) o revierte la tabla                                                                                     |
 
 Contratos detallados: `specs/002-dashboard-payment-completed/contracts/api.md`.
 
-## Migración (obligatoria antes de usar)
+## Migración (automática)
+
+El primer `PUT` crea la tabla si no existe (`lib/payment-completions-table.ts`) y
+reintenta el guardado. También puede crearse a mano:
 
 ```bash
 curl -X POST http://localhost:3000/api/migrate-payment-completions
 ```
 
-Antes de migrar, `GET /api/dashboard` sigue funcionando (devuelve `completedCategoryIds: []`),
-pero el `PUT` responde **500** hasta que la tabla exista. Rollback: `scripts/rollback-payment-completions.sql`
-(o `DELETE` al endpoint de migración).
+Antes de migrar, `GET /api/dashboard` devuelve `completedCategoryIds: []`.
+Rollback: `scripts/rollback-payment-completions.sql` (o `DELETE` al endpoint de migración).
 
 ## Archivos principales
 

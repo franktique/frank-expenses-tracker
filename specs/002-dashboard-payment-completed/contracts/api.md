@@ -26,7 +26,7 @@ Idempotente: repetir la misma petición da el mismo resultado.
 | Campo         | Tipo    | Requerido | Regla                                  |
 |---------------|---------|-----------|----------------------------------------|
 | `category_id` | string  | sí        | UUID                                   |
-| `period_id`   | string  | sí        | UUID; debe ser el periodo `is_open`    |
+| `period_id`   | string  | sí        | UUID; debe existir (periodo local) |
 | `completed`   | boolean | sí        | `true` = marcar, `false` = desmarcar   |
 
 ### Responses
@@ -36,8 +36,8 @@ Idempotente: repetir la misma petición da el mismo resultado.
 | 200    | Estado aplicado (incluye no-ops idempotentes)       | `{ "category_id": "…", "period_id": "…", "completed": true }` |
 | 400    | JSON inválido o falla Zod                           | `{ "error": "Datos inválidos", "details": [...] }` |
 | 404    | `category_id` no existe (FK `23503` al marcar)      | `{ "error": "La categoría no existe" }` |
-| 409    | No hay periodo activo o `period_id` ≠ periodo activo | `{ "error": "Sólo se puede marcar el pago completado en el periodo activo" }` |
-| 500    | Error inesperado (incluida tabla inexistente)       | `{ "error": "No se pudo guardar el pago completado" }` |
+| 404    | El periodo no existe | `{ "error": "El periodo no existe" }` |
+| 500    | Error inesperado (la tabla inexistente se crea sola) | `{ "error": "No se pudo guardar el pago completado" }` |
 
 Notas:
 - Desmarcar una categoría no marcada, o una categoría inexistente, devuelve 200

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { ensurePaymentCompletionsTable } from '@/lib/payment-completions-table';
+import { resolvePeriodById } from '@/lib/period-resolver';
 import {
   PaymentCompletionRequestSchema,
   PaymentCompletionResponse,
@@ -23,31 +25,38 @@ export async function PUT(request: NextRequest) {
   const { category_id, period_id, completed } = parsed.data;
 
   try {
-    const [activePeriod] = await sql`
-      SELECT id FROM periods WHERE is_open = true
-    `;
-
-    if (!activePeriod || activePeriod.id !== period_id) {
+    // The active period is local to each client, so is_open must not be required.
+    const period = await resolvePeriodById(period_id);
+    if (!period) {
       return NextResponse.json(
-        {
-          error: 'Sólo se puede marcar el pago completado en el periodo activo',
-        },
-        { status: 409 }
+        { error: 'El periodo no existe' },
+        { status: 404 }
       );
     }
 
-    if (completed) {
-      await sql`
-        INSERT INTO category_payment_completions (category_id, period_id)
-        VALUES (${category_id}, ${period_id})
-        ON CONFLICT (category_id, period_id)
-        DO UPDATE SET updated_at = NOW()
-      `;
-    } else {
-      await sql`
-        DELETE FROM category_payment_completions
-        WHERE category_id = ${category_id} AND period_id = ${period_id}
-      `;
+    const save = async () => {
+      if (completed) {
+        await sql`
+          INSERT INTO category_payment_completions (category_id, period_id)
+          VALUES (${category_id}, ${period_id})
+          ON CONFLICT (category_id, period_id)
+          DO UPDATE SET updated_at = NOW()
+        `;
+      } else {
+        await sql`
+          DELETE FROM category_payment_completions
+          WHERE category_id = ${category_id} AND period_id = ${period_id}
+        `;
+      }
+    };
+
+    try {
+      await save();
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code !== '42P01') throw error;
+      // First use on a database that has not been migrated yet.
+      await ensurePaymentCompletionsTable();
+      await save();
     }
 
     const response: PaymentCompletionResponse = {

@@ -20,6 +20,7 @@ import {
   Wallet,
   CreditCardIcon,
   Scale,
+  Clock,
 } from 'lucide-react';
 import { ExpenseFormDialog } from '@/components/expense-form-dialog';
 import { useAuth } from '@/lib/auth-context';
@@ -46,6 +47,8 @@ import { useBudget } from '@/context/budget-context';
 import { formatCurrency } from '@/lib/utils';
 import { calculateCashObligationBalance } from '@/types/dashboard';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { usePaymentCompletions } from '@/hooks/use-payment-completions';
 import {
   CategoryExpensesChart,
   CumulativeExpensesChart,
@@ -67,6 +70,13 @@ import {
   calculateBudgetTotals,
   verifyBudgetTotals,
 } from '@/types/dashboard';
+import { getCategoryRowStatus } from '@/lib/dashboard-row-status';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { getCategoryNameStyle } from '@/lib/category-styling';
 import { ExportBudgetSummaryButton } from '@/components/export-budget-summary-button';
 
@@ -109,6 +119,12 @@ export function DashboardView() {
   // Filter to show only categories with no payments
   const [showOnlyUnpaid, setShowOnlyUnpaid] = useState(false);
 
+  // Categorías marcadas como pago completado (persistidas por periodo)
+  const { completedIds, setCompleted } = usePaymentCompletions(
+    dashboardData?.completedCategoryIds,
+    dashboardData?.activePeriod?.id
+  );
+
   // Memoized sorted and filtered budget summary
   const sortedBudgetSummary = useMemo(() => {
     if (!dashboardData?.budgetSummary) return [];
@@ -116,7 +132,8 @@ export function DashboardView() {
     const filtered = dashboardData.budgetSummary.filter(
       (item) =>
         !excludedCategories.includes(item.category_id) &&
-        (!showOnlyUnpaid || item.total_amount === 0)
+        (!showOnlyUnpaid ||
+          (item.total_amount === 0 && !completedIds.has(item.category_id)))
     );
 
     if (!sortBy) return filtered;
@@ -135,6 +152,7 @@ export function DashboardView() {
     dashboardData?.budgetSummary,
     excludedCategories,
     showOnlyUnpaid,
+    completedIds,
     sortBy,
     sortDirection,
   ]);
@@ -146,9 +164,15 @@ export function DashboardView() {
     return dashboardData.budgetSummary.filter(
       (item) =>
         !excludedCategories.includes(item.category_id) &&
-        (!showOnlyUnpaid || item.total_amount === 0)
+        (!showOnlyUnpaid ||
+          (item.total_amount === 0 && !completedIds.has(item.category_id)))
     );
-  }, [dashboardData?.budgetSummary, excludedCategories, showOnlyUnpaid]);
+  }, [
+    dashboardData?.budgetSummary,
+    excludedCategories,
+    showOnlyUnpaid,
+    completedIds,
+  ]);
 
   // Load excluded categories from localStorage on mount
   useEffect(() => {
@@ -510,7 +534,8 @@ export function DashboardView() {
   // Ignora exclusiones y filtros: debe reflejar la posición real de caja
   const cashPosition = calculateCashObligationBalance(
     totalIncome,
-    budgetSummary
+    budgetSummary,
+    completedIds
   );
 
   // Count of visible (non-excluded) categories
@@ -625,7 +650,7 @@ export function DashboardView() {
               </CardContent>
             </Card>
 
-            <Card title="Ingresos − presupuestos en efectivo − gastos en efectivo sin presupuesto (incluye pendientes, ignora filtros)">
+            <Card title="Ingresos − presupuestos en efectivo − gastos en efectivo sin presupuesto. Las categorías marcadas como pago completado usan lo realmente pagado (efectivo + débito) en vez de su presupuesto. Incluye pendientes, ignora filtros.">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
                   Disponible Efectivo
@@ -875,55 +900,52 @@ export function DashboardView() {
 
                       // Build className string
                       const categoryNameStyle = getCategoryNameStyle(item);
-                      let backgroundClass = '';
-
-                      if (item.pending_amount > 0) {
-                        backgroundClass = 'bg-purple-200 dark:bg-purple-900';
-                      } else if (item.total_amount === 0) {
-                        backgroundClass = 'bg-white dark:bg-gray-800';
-                      } else if (item.remaining <= 0) {
-                        if (
-                          item.remaining < 0 &&
-                          Math.abs(item.remaining) >= item.expected_amount * 0.3
-                        ) {
-                          backgroundClass = 'bg-red-100 dark:bg-red-950/50';
-                        } else if (
-                          item.remaining < 0 &&
-                          Math.abs(item.remaining) > item.expected_amount * 0.1
-                        ) {
-                          backgroundClass =
-                            'bg-yellow-100 dark:bg-yellow-950/50';
-                        } else {
-                          backgroundClass = 'bg-green-100 dark:bg-green-950/50';
-                        }
-                      }
+                      const isCompleted = completedIds.has(item.category_id);
+                      const { backgroundClass, showPendingIndicator } =
+                        getCategoryRowStatus(item, isCompleted);
 
                       const fullClassName = `font-medium ${categoryNameStyle} ${backgroundClass}`;
-
-                      // Debug logging for Ayuno and Diezmo
-                      if (
-                        item.category_name === 'Ayuno' ||
-                        item.category_name === 'Diezmo'
-                      ) {
-                        console.log(
-                          `[DEBUG ${new Date().toISOString()}] ${item.category_name}:`,
-                          {
-                            pending_amount: item.pending_amount,
-                            pending_amount_type: typeof item.pending_amount,
-                            total_amount: item.total_amount,
-                            remaining: item.remaining,
-                            condition_check: item.pending_amount > 0,
-                            backgroundClass: backgroundClass,
-                            fullClassName: fullClassName,
-                          }
-                        );
-                      }
 
                       return (
                         <TableRow key={item.category_id} className="group">
                           <TableCell className={fullClassName}>
                             <div className="flex items-center gap-2">
+                              <Checkbox
+                                checked={completedIds.has(item.category_id)}
+                                onCheckedChange={(v) =>
+                                  setCompleted(item.category_id, v === true)
+                                }
+                                onClick={(e) => e.stopPropagation()}
+                                disabled={!dashboardData?.activePeriod?.id}
+                                aria-label={
+                                  completedIds.has(item.category_id)
+                                    ? 'Desmarcar pago completado'
+                                    : 'Marcar pago completado'
+                                }
+                                title={
+                                  completedIds.has(item.category_id)
+                                    ? 'Desmarcar pago completado'
+                                    : 'Marcar pago completado'
+                                }
+                              />
                               <span>{item.category_name}</span>
+                              {showPendingIndicator && (
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Clock
+                                        className="h-4 w-4 text-muted-foreground"
+                                        aria-label="Gastos pendientes"
+                                        data-testid="pending-indicator"
+                                      />
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      Tiene gastos pendientes por{' '}
+                                      {formatCurrency(item.pending_amount)}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="sm"

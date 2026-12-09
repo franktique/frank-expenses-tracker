@@ -30,6 +30,7 @@ import {
   Zap,
   Clock,
 } from 'lucide-react';
+import { applyLocalPeriodSelection } from '@/lib/local-period';
 
 // Types
 type Simulation = {
@@ -361,10 +362,10 @@ export default function SimulationAnalyticsPage() {
         const periodsResponse = await fetch('/api/periods');
         if (periodsResponse.ok) {
           const periodsData = await periodsResponse.json();
-          const active = periodsData.find(
-            (p: ActivePeriod) => p.is_open || p.isOpen
-          );
-          setActivePeriod(active || null);
+          // This tab's period (X-Period-Id selection), else the default
+          const { activePeriod: active } =
+            applyLocalPeriodSelection(periodsData);
+          setActivePeriod((active as ActivePeriod | null) || null);
         } else {
           console.error('Failed to load periods:', periodsResponse.status);
         }

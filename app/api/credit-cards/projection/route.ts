@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { resolveRequestPeriod } from '@/lib/period-resolver';
 import { getProjectionWindow } from '@/lib/credit-card-projection-utils';
 import { getNextPaymentCuota } from '@/lib/debt-tracking-calculations';
 import type {
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const periodId = searchParams.get('period_id');
 
-    // Resolve the period: explicit period_id, or the active (open) period
+    // Resolve the period: explicit period_id, else X-Period-Id, else is_open
     let period;
     if (periodId) {
       [period] = await sql`
@@ -41,9 +42,8 @@ export async function GET(request: NextRequest) {
         );
       }
     } else {
-      [period] = await sql`
-        SELECT id, name, month, year FROM periods WHERE is_open = true
-      `;
+      // Period of this client instance (X-Period-Id) or the default one
+      period = await resolveRequestPeriod(request);
       if (!period) {
         return NextResponse.json(
           { error: 'No hay un periodo activo' },

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { resolveRequestPeriod } from '@/lib/period-resolver';
 import {
   OverexpenseHistoricalData,
   OverexpenseHistoricalCategoryRow,
@@ -13,6 +14,9 @@ export async function GET(request: NextRequest) {
     const categoryFilter = categoryIdsParam
       ? new Set(categoryIdsParam.split(',').filter(Boolean))
       : null;
+
+    const currentPeriod = await resolveRequestPeriod(request);
+    const currentPeriodId: string | null = currentPeriod?.id ?? null;
 
     const rows = await sql`
       WITH recent_periods AS (
@@ -73,7 +77,11 @@ export async function GET(request: NextRequest) {
           period_name: row.period_name,
           month: row.month,
           year: row.year,
-          is_open: row.is_open,
+          // "Current" period follows this client's X-Period-Id, not the
+          // global default, so each instance sees its own period first.
+          is_open: currentPeriodId
+            ? row.period_id === currentPeriodId
+            : row.is_open,
         });
       }
     }

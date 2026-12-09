@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server';
 import { sql } from '@/lib/db';
 import { runAssistantTurn } from '@/lib/assistant/agent';
+import { runWithRequestPeriod } from '@/lib/assistant/tool-utils';
+import { getPeriodIdFromHeaders } from '@/lib/period-resolver';
 import { PROPOSE_SAVINGS_TOOL_NAME } from '@/lib/assistant/tools-simulation';
 import type { AssistantMessage, StreamingEvent } from '@/types/assistant';
 
@@ -111,112 +113,121 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   const encoder = new TextEncoder();
   const abortController = new AbortController();
 
+  // Tools resolve "the active period" to this client's X-Period-Id.
+  const requestPeriodId = getPeriodIdFromHeaders(request.headers);
+
   const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      controller.enqueue(sendEvent(encoder, { type: 'message_start' }));
-
-      let assistantText = '';
-      const proposals: unknown[] = [];
-      try {
-        for await (const event of runAssistantTurn({
-          history: history.slice(0, -1), // exclude the just-added user message; agent adds it itself
-          userMessage: content,
-          abortController,
-          context,
-        })) {
-          if (event.type === 'text_delta') {
-            assistantText += event.text;
-            controller.enqueue(
-              sendEvent(encoder, {
-                type: 'text_delta',
-                payload: { text: event.text },
-              })
-            );
-          } else if (event.type === 'thinking_delta') {
-            controller.enqueue(
-              sendEvent(encoder, {
-                type: 'thinking_delta',
-                payload: { text: event.text },
-              })
-            );
-          } else if (event.type === 'tool_call') {
-            controller.enqueue(
-              sendEvent(encoder, {
-                type: 'tool_call',
-                payload: { tool: event.tool, input: event.input },
-              })
-            );
-          } else if (event.type === 'tool_result') {
-            if (
-              event.tool === PROPOSE_SAVINGS_TOOL_NAME &&
-              event.ok &&
-              (event.output as any)?.changes?.length > 0
-            ) {
-              proposals.push(event.output);
-            }
-            controller.enqueue(
-              sendEvent(encoder, {
-                type: 'tool_result',
-                payload: {
-                  tool: event.tool,
-                  ok: event.ok,
-                  output: event.output,
-                },
-              })
-            );
-          } else if (event.type === 'final') {
-            assistantText = event.text || assistantText;
-          } else if (event.type === 'error') {
-            controller.enqueue(
-              sendEvent(encoder, {
-                type: 'error',
-                payload: { message: event.message },
-              })
-            );
-          }
-        }
-
-        // Persist the assistant message
-        const assistantMessageId = crypto.randomUUID();
-        if (assistantText.trim()) {
-          const toolData =
-            proposals.length > 0 ? JSON.stringify({ proposals }) : null;
-          await sql`
-            INSERT INTO assistant_messages (id, conversation_id, role, content, tool_data)
-            VALUES (${assistantMessageId}, ${conversationId}, 'assistant', ${assistantText}, ${toolData}::jsonb)
-          `;
-          await sql`
-            UPDATE assistant_conversations SET updated_at = NOW() WHERE id = ${conversationId}
-          `;
-          controller.enqueue(
-            sendEvent(encoder, {
-              type: 'message_end',
-              payload: {
-                assistant_message_id: assistantMessageId,
-                proposals,
-              },
-            })
-          );
-        } else {
-          controller.enqueue(
-            sendEvent(encoder, { type: 'message_end', payload: {} })
-          );
-        }
-      } catch (err) {
-        controller.enqueue(
-          sendEvent(encoder, {
-            type: 'error',
-            payload: { message: (err as Error).message },
-          })
-        );
-      } finally {
-        controller.close();
-      }
+    start(controller) {
+      return runWithRequestPeriod(requestPeriodId, () => runTurn(controller));
     },
     cancel() {
       abortController.abort();
     },
   });
+
+  async function runTurn(
+    controller: ReadableStreamDefaultController<Uint8Array>
+  ) {
+    controller.enqueue(sendEvent(encoder, { type: 'message_start' }));
+
+    let assistantText = '';
+    const proposals: unknown[] = [];
+    try {
+      for await (const event of runAssistantTurn({
+        history: history.slice(0, -1), // exclude the just-added user message; agent adds it itself
+        userMessage: content,
+        abortController,
+        context,
+      })) {
+        if (event.type === 'text_delta') {
+          assistantText += event.text;
+          controller.enqueue(
+            sendEvent(encoder, {
+              type: 'text_delta',
+              payload: { text: event.text },
+            })
+          );
+        } else if (event.type === 'thinking_delta') {
+          controller.enqueue(
+            sendEvent(encoder, {
+              type: 'thinking_delta',
+              payload: { text: event.text },
+            })
+          );
+        } else if (event.type === 'tool_call') {
+          controller.enqueue(
+            sendEvent(encoder, {
+              type: 'tool_call',
+              payload: { tool: event.tool, input: event.input },
+            })
+          );
+        } else if (event.type === 'tool_result') {
+          if (
+            event.tool === PROPOSE_SAVINGS_TOOL_NAME &&
+            event.ok &&
+            (event.output as any)?.changes?.length > 0
+          ) {
+            proposals.push(event.output);
+          }
+          controller.enqueue(
+            sendEvent(encoder, {
+              type: 'tool_result',
+              payload: {
+                tool: event.tool,
+                ok: event.ok,
+                output: event.output,
+              },
+            })
+          );
+        } else if (event.type === 'final') {
+          assistantText = event.text || assistantText;
+        } else if (event.type === 'error') {
+          controller.enqueue(
+            sendEvent(encoder, {
+              type: 'error',
+              payload: { message: event.message },
+            })
+          );
+        }
+      }
+
+      // Persist the assistant message
+      const assistantMessageId = crypto.randomUUID();
+      if (assistantText.trim()) {
+        const toolData =
+          proposals.length > 0 ? JSON.stringify({ proposals }) : null;
+        await sql`
+            INSERT INTO assistant_messages (id, conversation_id, role, content, tool_data)
+            VALUES (${assistantMessageId}, ${conversationId}, 'assistant', ${assistantText}, ${toolData}::jsonb)
+          `;
+        await sql`
+            UPDATE assistant_conversations SET updated_at = NOW() WHERE id = ${conversationId}
+          `;
+        controller.enqueue(
+          sendEvent(encoder, {
+            type: 'message_end',
+            payload: {
+              assistant_message_id: assistantMessageId,
+              proposals,
+            },
+          })
+        );
+      } else {
+        controller.enqueue(
+          sendEvent(encoder, { type: 'message_end', payload: {} })
+        );
+      }
+    } catch (err) {
+      controller.enqueue(
+        sendEvent(encoder, {
+          type: 'error',
+          payload: { message: (err as Error).message },
+        })
+      );
+    } finally {
+      controller.close();
+    }
+  }
 
   return new Response(stream, {
     headers: {

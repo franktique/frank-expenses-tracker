@@ -312,7 +312,7 @@ export function PeriodSelectorDialog({
                     </div>
                     <div className="flex items-center gap-2">
                       {period.is_open && (
-                        <Badge variant="default">Abierto</Badge>
+                        <Badge variant="default">Por defecto</Badge>
                       )}
                       {selectedPeriodId === period.id && (
                         <CheckCircle2 className="h-5 w-5 text-primary" />

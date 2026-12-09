@@ -305,7 +305,9 @@ describe('Active Period Error Handling Components', () => {
     it('should display compact version when showCompact is true', () => {
       render(<NoActivePeriodFallback showCompact={true} />);
 
-      expect(screen.getByText(/No hay periodo activo/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/No hay periodo seleccionado/)
+      ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: /Ir a Periodos/ })
       ).toBeInTheDocument();

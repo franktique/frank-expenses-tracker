@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { resolveRequestPeriod } from '@/lib/period-resolver';
 import { DashboardData, BudgetSummaryItem } from '@/types/dashboard';
 
 export async function GET(request: NextRequest) {
@@ -7,10 +8,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const fundId = searchParams.get('fund_id');
 
-    // Get active period
-    const [activePeriod] = await sql`
-      SELECT * FROM periods WHERE is_open = true
-    `;
+    // Period of this client instance (X-Period-Id) or the default one
+    const activePeriod = await resolveRequestPeriod(request);
 
     if (!activePeriod) {
       return NextResponse.json({

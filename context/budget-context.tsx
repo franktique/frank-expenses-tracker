@@ -15,6 +15,15 @@ import { CreditCard, CreditCardOperationResult } from '@/types/credit-cards';
 import { AppSettings } from '@/types/settings';
 import { ActivePeriodStorage } from '@/lib/active-period-storage';
 import { loadActivePeriod } from '@/lib/active-period-service';
+import {
+  applyLocalPeriodSelection,
+  installPeriodHeaderFetch,
+  setSelectedPeriodId,
+} from '@/lib/local-period';
+
+// Every /api/ fetch from this tab carries X-Period-Id (its local period).
+// Installed at module load so it precedes the first provider fetch.
+installPeriodHeaderFetch();
 
 export type BudgetContextType = {
   categories: Category[];
@@ -43,8 +52,12 @@ export type BudgetContextType = {
     year: number
   ) => Promise<void>;
   deletePeriod: (id: string) => Promise<void>;
+  /** Select the period this tab works on (local; never touches is_open). */
   openPeriod: (id: string) => Promise<void>;
+  /** Unset the period as the global default (is_open = false). */
   closePeriod: (id: string) => Promise<void>;
+  /** Mark the period as the global default for instances with no selection. */
+  setDefaultPeriod: (id: string) => Promise<void>;
   addBudget: (
     categoryId: string,
     periodId: string,
@@ -188,7 +201,8 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     loadCachedActivePeriod();
   }, []);
 
-  // Background synchronization effect
+  // Background synchronization effect: refreshes this tab's period data;
+  // it never replaces the local selection with the server default.
   useEffect(() => {
     if (!isDbInitialized || dbConnectionError) {
       return;
@@ -353,47 +367,22 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       }
       const periodsData = await periodsResponse.json();
 
-      // Normalize period data to ensure consistent property names
-      const normalizedPeriods = periodsData.map((period: any) => ({
-        ...period,
-        // Ensure both properties exist for compatibility
-        is_open: period.is_open || period.isOpen || false,
-        isOpen: period.is_open || period.isOpen || false,
-      }));
+      // is_open/isOpen = selected in this tab; server flag kept as is_default
+      const { periods: normalizedPeriods, activePeriod: localActivePeriod } =
+        applyLocalPeriodSelection(periodsData);
 
       setPeriods(normalizedPeriods);
 
-      // Set active period with session storage synchronization
-      const serverActivePeriod = normalizedPeriods.find(
-        (p: Period) => p.is_open || p.isOpen
-      );
-
-      // Synchronize with session storage
-      if (serverActivePeriod) {
-        // Check if cached period matches server state
-        if (isActivePeriodFromCache && activePeriod) {
-          if (activePeriod.id !== serverActivePeriod.id) {
-            console.log('Active period changed on server, updating cache');
-            updateActivePeriodCache(serverActivePeriod, 'save');
-          } else {
-            // Update cached period with latest server data
-            updateActivePeriodCache(serverActivePeriod, 'save');
-          }
-        } else {
-          // No cached period or first load, save to cache
-          updateActivePeriodCache(serverActivePeriod, 'save');
-        }
-
-        setActivePeriod(serverActivePeriod);
+      if (localActivePeriod) {
+        updateActivePeriodCache(localActivePeriod, 'save');
+        setActivePeriod(localActivePeriod);
         setIsActivePeriodFromCache(false);
-      } else {
-        // No active period on server, clear cache
-        if (isActivePeriodFromCache || activePeriod) {
-          console.log('No active period on server, clearing cache');
-          updateActivePeriodCache(null, 'clear');
-          setActivePeriod(null);
-          setIsActivePeriodFromCache(false);
-        }
+      } else if (isActivePeriodFromCache || activePeriod) {
+        // No selection and no default on the server
+        console.log('No period selected nor default on server, clearing cache');
+        updateActivePeriodCache(null, 'clear');
+        setActivePeriod(null);
+        setIsActivePeriodFromCache(false);
       }
 
       // Fetch budgets
@@ -593,7 +582,15 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       }
 
       const newPeriod = await response.json();
-      setPeriods([...periods, newPeriod]);
+      setPeriods([
+        ...periods,
+        {
+          ...newPeriod,
+          is_default: Boolean(newPeriod.is_open),
+          is_open: false,
+          isOpen: false,
+        },
+      ]);
     } catch (err) {
       setError((err as Error).message);
       throw err;
@@ -620,7 +617,15 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         throw new Error(`Failed to update period: ${errorText}`);
       }
 
-      const updatedPeriod = await response.json();
+      const serverPeriod = await response.json();
+      // Keep this tab's flags: is_open means "selected here", not the DB flag
+      const isActive = activePeriod?.id === id;
+      const updatedPeriod = {
+        ...serverPeriod,
+        is_default: Boolean(serverPeriod.is_open),
+        is_open: isActive,
+        isOpen: isActive,
+      };
       setPeriods(
         periods.map((period) => (period.id === id ? updatedPeriod : period))
       );
@@ -628,6 +633,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       // Update active period if needed
       if (activePeriod && activePeriod.id === id) {
         setActivePeriod(updatedPeriod);
+        updateActivePeriodCache(updatedPeriod, 'save');
       }
     } catch (err) {
       setError((err as Error).message);
@@ -648,9 +654,12 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
 
       setPeriods((periods || []).filter((period) => period.id !== id));
 
-      // Clear active period if it was deleted
+      // Clear this tab's selection if it was deleted; the next refresh
+      // falls back to the default period
       if (activePeriod && activePeriod.id === id) {
         setActivePeriod(null);
+        setSelectedPeriodId(null);
+        updateActivePeriodCache(null, 'clear');
       }
 
       // Budgets and expenses will be deleted by cascade in the database
@@ -664,101 +673,71 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Select the period for THIS tab only. It no longer calls
+  // POST /api/periods/open/{id}: other tabs and the mobile app keep their own
+  // period, and is_open stays as the default for new instances.
   const openPeriod = async (id: string) => {
-    try {
-      // Optimistic update - update UI immediately
-      const periodToOpen = periods.find((p) => p.id === id);
-      if (periodToOpen) {
-        // Update all periods in state immediately
-        const updatedPeriods = periods.map((period) => ({
-          ...period,
-          is_open: period.id === id,
-          isOpen: period.id === id,
-        }));
+    const periodToOpen = periods.find((p) => p.id === id);
+    if (!periodToOpen) {
+      const err = new Error('Period not found');
+      setError(err.message);
+      throw err;
+    }
 
-        setPeriods(updatedPeriods);
-        setActivePeriod({ ...periodToOpen, is_open: true, isOpen: true });
-      }
+    const selected = { ...periodToOpen, is_open: true, isOpen: true };
 
-      // Then send request to server
-      const response = await fetch(`/api/periods/open/${id}`, {
-        method: 'POST',
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to open period: ${errorText}`);
-      }
-
-      const openedPeriod = await response.json();
-
-      // Update with server response to ensure consistency
-      const finalUpdatedPeriods = periods.map((period) => ({
+    setSelectedPeriodId(id);
+    setPeriods(
+      periods.map((period) => ({
         ...period,
         is_open: period.id === id,
         isOpen: period.id === id,
-      }));
+      }))
+    );
+    setActivePeriod(selected);
+    updateActivePeriodCache(selected, 'save');
 
-      setPeriods(finalUpdatedPeriods);
-      setActivePeriod(openedPeriod);
+    // Side effect that open/{id} used to run: catch debts up to the period.
+    // Forward-only and idempotent, so repeating it per selection is safe; a
+    // failure must not undo the selection.
+    try {
+      const response = await fetch('/api/debt-obligations/sync-to-period', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ period_id: id }),
+      });
+      if (!response.ok) {
+        console.warn('Debt sync after period selection failed');
+      }
+    } catch (syncError) {
+      console.warn('Debt sync after period selection failed:', syncError);
+    }
+  };
 
-      // Save new active period to session storage atomically with server state
-      updateActivePeriodCache(openedPeriod, 'save');
-
-      return openedPeriod;
+  // Mark the period as the global default (is_open) for instances without a
+  // local selection. Does not change the period of this or any other tab.
+  const setDefaultPeriod = async (id: string) => {
+    try {
+      const response = await fetch(`/api/periods/open/${id}`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to set default period: ${errorText}`);
+      }
+      setPeriods((current) =>
+        current.map((period) => ({ ...period, is_default: period.id === id }))
+      );
     } catch (err) {
       setError((err as Error).message);
-      // Revert optimistic update if there was an error
-      try {
-        await refreshData();
-      } catch (refreshError) {
-        console.error(
-          'Failed to refresh data after openPeriod error:',
-          refreshError
-        );
-        // If refresh fails, ensure session storage is consistent with the previous state
-        // Since the server operation failed, we should restore the previous active period
-        const previousActivePeriod = periods.find((p) => p.is_open || p.isOpen);
-        if (previousActivePeriod) {
-          updateActivePeriodCache(previousActivePeriod, 'save');
-        } else {
-          updateActivePeriodCache(null, 'clear');
-        }
-      }
       throw err;
     }
   };
 
+  // Unset the period as the global default (is_open = false). The tab keeps
+  // working on its selected period.
   const closePeriod = async (id: string) => {
-    // Store previous state for rollback
-    const previousPeriods = [...periods];
-    const previousActivePeriod = activePeriod;
-
     try {
-      // Optimistic update - update UI immediately
-      const periodToClose = periods.find((p) => p.id === id);
-      if (!periodToClose) {
-        throw new Error('Period not found in local state');
-      }
-
-      // Check if period is already inactive
-      if (!periodToClose.is_open && !periodToClose.isOpen) {
-        throw new Error('Period is already inactive');
-      }
-
-      // Update the specific period to be closed
-      const updatedPeriods = periods.map((period) =>
-        period.id === id ? { ...period, is_open: false, isOpen: false } : period
-      );
-
-      setPeriods(updatedPeriods);
-
-      // Set activePeriod to null when a period is deactivated
-      if (activePeriod && activePeriod.id === id) {
-        setActivePeriod(null);
-      }
-
-      // Then send request to server
       const response = await fetch(`/api/periods/close/${id}`, {
         method: 'POST',
         headers: {
@@ -769,12 +748,11 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       let responseData;
       try {
         responseData = await response.json();
-      } catch (parseError) {
+      } catch {
         throw new Error('Invalid response from server');
       }
 
       if (!response.ok) {
-        // Handle specific error codes from the API
         const errorCode = responseData.code;
         let errorMessage = responseData.error || 'Failed to close period';
 
@@ -783,13 +761,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
             errorMessage = 'El periodo no existe o fue eliminado';
             break;
           case 'PERIOD_ALREADY_INACTIVE':
-            errorMessage = 'El periodo ya está inactivo';
-            break;
-          case 'CONCURRENT_MODIFICATION':
-            errorMessage =
-              'El periodo fue modificado por otra operación. Actualizando datos...';
-            // Trigger data refresh for concurrent modifications
-            setTimeout(() => refreshData(), 1000);
+            errorMessage = 'El periodo ya no es el periodo por defecto';
             break;
           case 'DATABASE_CONNECTION_ERROR':
             errorMessage =
@@ -797,11 +769,6 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
             break;
           case 'DATABASE_TIMEOUT':
             errorMessage = 'La operación tardó demasiado. Intenta nuevamente.';
-            break;
-          case 'DATABASE_CONSTRAINT_ERROR':
-            errorMessage =
-              'Error de integridad de datos. Actualizando información...';
-            setTimeout(() => refreshData(), 1000);
             break;
           default:
             errorMessage = responseData.details || errorMessage;
@@ -813,51 +780,14 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
 
-      // Successful response - update with server data
-      const closedPeriod = responseData.period || responseData;
-
-      // Update with server response to ensure consistency
-      const finalUpdatedPeriods = periods.map((period) =>
-        period.id === id
-          ? { ...closedPeriod, is_open: false, isOpen: false }
-          : period
+      setPeriods((current) =>
+        current.map((period) =>
+          period.id === id ? { ...period, is_default: false } : period
+        )
       );
-
-      setPeriods(finalUpdatedPeriods);
-
-      // Ensure activePeriod is null if this was the active period
-      if (activePeriod && activePeriod.id === id) {
-        setActivePeriod(null);
-
-        // Clear active period from session storage atomically with server state
-        updateActivePeriodCache(null, 'clear');
-      }
-
-      return closedPeriod;
     } catch (err) {
       console.error('Error in closePeriod:', err);
-
-      // Set error for global error handling
       setError((err as Error).message);
-
-      // Revert optimistic update by refreshing data
-      try {
-        await refreshData();
-      } catch (refreshError) {
-        console.error('Failed to refresh data after error:', refreshError);
-        // If refresh fails, at least restore the previous state
-        setPeriods(previousPeriods);
-        setActivePeriod(previousActivePeriod);
-
-        // Restore cache state atomically with rollback
-        if (previousActivePeriod) {
-          updateActivePeriodCache(previousActivePeriod, 'save');
-        } else {
-          // Ensure cache is cleared if there was no previous active period
-          updateActivePeriodCache(null, 'clear');
-        }
-      }
-
       throw err;
     }
   };
@@ -1404,6 +1334,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         updatePeriod,
         deletePeriod,
         openPeriod,
+        setDefaultPeriod,
         closePeriod,
         addBudget,
         updateBudget,

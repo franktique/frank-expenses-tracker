@@ -1,4 +1,20 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from '@/lib/db';
+import { resolvePeriodById } from '@/lib/period-resolver';
+
+/**
+ * Period chosen by the client instance that issued the current request
+ * (X-Period-Id). Tool handlers have no request object, so the route binds it
+ * here for the duration of the agent run.
+ */
+const requestPeriodStore = new AsyncLocalStorage<string | null>();
+
+export function runWithRequestPeriod<T>(
+  periodId: string | null,
+  fn: () => T
+): T {
+  return requestPeriodStore.run(periodId, fn);
+}
 
 export interface ToolDefinition {
   name: string;
@@ -24,6 +40,11 @@ export async function getActivePeriod(): Promise<{
   month: number;
   year: number;
 } | null> {
+  const localPeriod = await resolvePeriodById(requestPeriodStore.getStore());
+  if (localPeriod) {
+    const { id, name, month, year } = localPeriod;
+    return { id, name, month, year };
+  }
   const rows = await sql`
     SELECT id, name, month, year FROM periods WHERE is_open = true LIMIT 1
   `;

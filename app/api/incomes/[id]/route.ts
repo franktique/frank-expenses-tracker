@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { resolveRequestPeriod } from '@/lib/period-resolver';
 import { UpdateIncomeSchema, DEFAULT_FUND_NAME } from '@/types/funds';
 
 export async function GET(
@@ -69,9 +70,8 @@ export async function PUT(
 
     // Use default period if not provided
     if (!period_id) {
-      // Try to get active period
-      const [activePeriod] =
-        await sql`SELECT id FROM periods WHERE is_open = true LIMIT 1`;
+      // Period of this client instance (X-Period-Id) or the default one
+      const activePeriod = await resolveRequestPeriod(request);
 
       if (activePeriod) {
         period_id = activePeriod.id;

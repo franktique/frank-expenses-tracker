@@ -47,6 +47,7 @@ export function PeriodsView() {
     deletePeriod,
     openPeriod,
     closePeriod,
+    setDefaultPeriod,
     refreshData,
     activePeriod,
   } = useBudget();
@@ -72,21 +73,14 @@ export function PeriodsView() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isActivating, setIsActivating] = useState<string | null>(null);
   const [isDeactivating, setIsDeactivating] = useState<string | null>(null);
-
-  // Confirmation dialog state for period activation
-  const [showActivationConfirm, setShowActivationConfirm] = useState(false);
-  const [targetActivationPeriod, setTargetActivationPeriod] = useState<{
-    id: string;
-    name: string;
-    month: number;
-    year: number;
-    is_open: boolean;
-    isOpen: boolean;
-  } | null>(null);
+  const [isSettingDefault, setIsSettingDefault] = useState<string | null>(null);
+  // Selecting a period is local to this tab and harmless, so it no longer
+  // asks for confirmation; kept as a constant for the disabled checks below.
+  const showActivationConfirm = false;
 
   // Error recovery state
   const [lastFailedOperation, setLastFailedOperation] = useState<{
-    type: 'activate' | 'deactivate';
+    type: 'activate' | 'deactivate' | 'set_default';
     periodId: string;
     periodName: string;
   } | null>(null);
@@ -208,20 +202,53 @@ export function PeriodsView() {
     }
   };
 
+  // Select the period for this tab only (no server-side is_open change)
   const handleOpenPeriod = async (id: string) => {
-    const targetPeriod = periods.find((p) => p.id === id);
-    if (!targetPeriod) return;
+    if (!periods.some((p) => p.id === id)) return;
+    await performPeriodActivation(id);
+  };
 
-    // Check if there's already an active period
-    if (activePeriod && activePeriod.id !== id) {
-      // Show confirmation dialog
-      setTargetActivationPeriod(targetPeriod);
-      setShowActivationConfirm(true);
+  // Mark the period as the global default for new instances
+  const handleSetDefaultPeriod = async (id: string) => {
+    if (isOperationDebounced()) {
+      toast({
+        title: 'Operación muy rápida',
+        description: 'Espera un momento antes de realizar otra operación',
+        variant: 'destructive',
+      });
       return;
     }
 
-    // No active period or same period, proceed directly
-    await performPeriodActivation(id);
+    try {
+      setIsSettingDefault(id);
+      setLastOperationTime(Date.now());
+      await withTimeout(setDefaultPeriod(id), 30000);
+      setLastFailedOperation(null);
+      toast({
+        title: 'Periodo por defecto actualizado',
+        description:
+          'Las ventanas nuevas sin periodo elegido abrirán este periodo. Las ventanas abiertas no cambian.',
+      });
+    } catch (error) {
+      const err = error as any;
+      toast({
+        title: 'Error al marcar periodo por defecto',
+        description: err.message || 'No se pudo marcar el periodo por defecto',
+        variant: 'destructive',
+      });
+      if (err.message?.includes('fetch') || err.message?.includes('timeout')) {
+        const period = periods.find((p) => p.id === id);
+        if (period) {
+          setLastFailedOperation({
+            type: 'set_default',
+            periodId: id,
+            periodName: period.name,
+          });
+        }
+      }
+    } finally {
+      setIsSettingDefault(null);
+    }
   };
 
   const performPeriodActivation = async (id: string) => {
@@ -244,13 +271,14 @@ export function PeriodsView() {
       setLastFailedOperation(null);
 
       toast({
-        title: 'Periodo activado',
-        description: 'El periodo ha sido establecido como activo exitosamente',
+        title: 'Periodo seleccionado',
+        description:
+          'Esta ventana ahora trabaja en este periodo. Las demás ventanas y la app móvil no cambian.',
       });
     } catch (error) {
       const err = error as any;
-      let title = 'Error al activar periodo';
-      let description = err.message || 'No se pudo activar el periodo';
+      let title = 'Error al seleccionar periodo';
+      let description = err.message || 'No se pudo seleccionar el periodo';
 
       // Handle specific error scenarios
       if (err.message?.includes('fetch')) {
@@ -294,19 +322,6 @@ export function PeriodsView() {
     }
   };
 
-  const handleConfirmActivation = async () => {
-    if (targetActivationPeriod) {
-      setShowActivationConfirm(false);
-      await performPeriodActivation(targetActivationPeriod.id);
-      setTargetActivationPeriod(null);
-    }
-  };
-
-  const handleCancelActivation = () => {
-    setShowActivationConfirm(false);
-    setTargetActivationPeriod(null);
-  };
-
   const handleRetryOperation = async () => {
     if (!lastFailedOperation) return;
 
@@ -315,6 +330,8 @@ export function PeriodsView() {
 
     if (type === 'activate') {
       await handleOpenPeriod(periodId);
+    } else if (type === 'set_default') {
+      await handleSetDefaultPeriod(periodId);
     } else {
       await handleClosePeriod(periodId);
     }
@@ -340,13 +357,15 @@ export function PeriodsView() {
       setLastFailedOperation(null);
 
       toast({
-        title: 'Periodo desactivado',
-        description: 'El periodo ha sido desactivado exitosamente',
+        title: 'Periodo por defecto quitado',
+        description:
+          'Ya no hay periodo por defecto para ventanas nuevas. Esta ventana sigue en su periodo.',
       });
     } catch (error) {
       const err = error as any;
-      let title = 'Error al desactivar periodo';
-      let description = err.message || 'No se pudo desactivar el periodo';
+      let title = 'Error al quitar periodo por defecto';
+      let description =
+        err.message || 'No se pudo quitar el periodo por defecto';
 
       // Handle specific error codes with appropriate messages and actions
       switch (err.code) {
@@ -356,8 +375,8 @@ export function PeriodsView() {
             'El periodo no existe o fue eliminado por otra operación';
           break;
         case 'PERIOD_ALREADY_INACTIVE':
-          title = 'Periodo ya inactivo';
-          description = 'El periodo ya está desactivado';
+          title = 'Periodo ya no es por defecto';
+          description = 'El periodo ya no es el periodo por defecto';
           break;
         case 'CONCURRENT_MODIFICATION':
           title = 'Conflicto de operaciones';
@@ -575,8 +594,10 @@ export function PeriodsView() {
                   <p className="text-sm font-medium text-orange-800 dark:text-orange-200">
                     Operación fallida:{' '}
                     {lastFailedOperation.type === 'activate'
-                      ? 'Activar'
-                      : 'Desactivar'}{' '}
+                      ? 'Usar en esta ventana'
+                      : lastFailedOperation.type === 'set_default'
+                        ? 'Marcar por defecto'
+                        : 'Quitar por defecto'}{' '}
                     "{lastFailedOperation.periodName}"
                   </p>
                   <p className="text-xs text-orange-600 dark:text-orange-400">
@@ -615,7 +636,10 @@ export function PeriodsView() {
         <CardHeader>
           <CardTitle>Periodos Presupuestarios</CardTitle>
           <CardDescription>
-            Administra los periodos para organizar tus presupuestos
+            Administra los periodos para organizar tus presupuestos. El periodo
+            activo es propio de esta ventana: otras ventanas o la app móvil
+            pueden trabajar en otro periodo. El periodo por defecto es el que
+            abren las ventanas nuevas.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -642,34 +666,25 @@ export function PeriodsView() {
                     )}
                   </TableCell>
                   <TableCell>
-                    {period.is_open || period.isOpen ? (
-                      <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-100">
-                        Activo
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-100">
-                        Inactivo
-                      </span>
-                    )}
+                    <div className="flex flex-wrap gap-1">
+                      {period.is_open || period.isOpen ? (
+                        <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-100">
+                          Activo en esta ventana
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-100">
+                          Inactivo
+                        </span>
+                      )}
+                      {period.is_default && (
+                        <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-100">
+                          Por defecto
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">
-                    {period.is_open || period.isOpen ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleClosePeriod(period.id)}
-                        disabled={
-                          isActivating !== null ||
-                          isDeactivating !== null ||
-                          showActivationConfirm ||
-                          isLoading
-                        }
-                      >
-                        {isDeactivating === period.id
-                          ? 'Desactivando...'
-                          : 'Desactivar'}
-                      </Button>
-                    ) : (
+                    {!(period.is_open || period.isOpen) && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -677,13 +692,46 @@ export function PeriodsView() {
                         disabled={
                           isActivating !== null ||
                           isDeactivating !== null ||
-                          showActivationConfirm ||
+                          isSettingDefault !== null ||
                           isLoading
                         }
                       >
                         {isActivating === period.id
-                          ? 'Activando...'
-                          : 'Activar'}
+                          ? 'Cambiando...'
+                          : 'Usar en esta ventana'}
+                      </Button>
+                    )}
+                    {period.is_default ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleClosePeriod(period.id)}
+                        disabled={
+                          isActivating !== null ||
+                          isDeactivating !== null ||
+                          isSettingDefault !== null ||
+                          isLoading
+                        }
+                      >
+                        {isDeactivating === period.id
+                          ? 'Quitando...'
+                          : 'Quitar por defecto'}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleSetDefaultPeriod(period.id)}
+                        disabled={
+                          isActivating !== null ||
+                          isDeactivating !== null ||
+                          isSettingDefault !== null ||
+                          isLoading
+                        }
+                      >
+                        {isSettingDefault === period.id
+                          ? 'Marcando...'
+                          : 'Marcar por defecto'}
                       </Button>
                     )}
                     <Button
@@ -826,32 +874,6 @@ export function PeriodsView() {
             <Button variant="destructive" onClick={handleDeletePeriod}>
               Eliminar
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Activation Confirmation Dialog */}
-      <Dialog
-        open={showActivationConfirm}
-        onOpenChange={setShowActivationConfirm}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirmar Activación de Periodo</DialogTitle>
-            <DialogDescription>
-              Ya hay un periodo activo. Al activar "
-              {targetActivationPeriod?.name}" se desactivará automáticamente el
-              periodo actual "{activePeriod?.name}".
-              <br />
-              <br />
-              ¿Deseas continuar?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={handleCancelActivation}>
-              Cancelar
-            </Button>
-            <Button onClick={handleConfirmActivation}>Confirmar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

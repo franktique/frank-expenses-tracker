@@ -117,7 +117,10 @@ describe('Active Period Service', () => {
 
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.period).toEqual(mockActivePeriod);
+        expect(result.period).toEqual({
+          ...mockActivePeriod,
+          is_default: true,
+        });
       }
     });
 
@@ -237,7 +240,7 @@ describe('Active Period Service', () => {
 
       const period = await loadActivePeriodOrThrow();
 
-      expect(period).toEqual(mockActivePeriod);
+      expect(period).toEqual({ ...mockActivePeriod, is_default: true });
     });
 
     it('should throw error on failure', async () => {
@@ -388,7 +391,10 @@ describe('Active Period Service', () => {
 
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.period).toEqual(mockActivePeriod);
+        expect(result.period).toEqual({
+          ...mockActivePeriod,
+          is_default: true,
+        });
       }
     });
   });
@@ -448,7 +454,10 @@ describe('Active Period Service', () => {
 
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.period).toEqual(mockActivePeriod);
+        expect(result.period).toEqual({
+          ...mockActivePeriod,
+          is_default: true,
+        });
       }
 
       const status = getCircuitBreakerStatus();
@@ -494,7 +503,10 @@ describe('Active Period Service', () => {
 
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.period).toEqual(mockActivePeriod);
+        expect(result.period).toEqual({
+          ...mockActivePeriod,
+          is_default: true,
+        });
       }
     });
 

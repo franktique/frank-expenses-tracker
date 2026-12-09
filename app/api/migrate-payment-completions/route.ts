@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { ensurePaymentCompletionsTable } from '@/lib/payment-completions-table';
 
 /**
  * Migrates the schema for the dashboard "payment completed" mark.
@@ -17,20 +18,7 @@ async function runMigration() {
     WHERE table_name = 'category_payment_completions'
   `;
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS category_payment_completions (
-      category_id UUID NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-      period_id UUID NOT NULL REFERENCES periods(id) ON DELETE CASCADE,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      PRIMARY KEY (category_id, period_id)
-    )
-  `;
-
-  await sql`
-    CREATE INDEX IF NOT EXISTS idx_category_payment_completions_period
-    ON category_payment_completions (period_id)
-  `;
+  await ensurePaymentCompletionsTable();
 
   return NextResponse.json({
     success: true,

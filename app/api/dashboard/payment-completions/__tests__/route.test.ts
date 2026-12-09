@@ -13,7 +13,6 @@ const mockSql = sql as unknown as jest.Mock;
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
 const PERIOD_ID = '22222222-2222-4222-8222-222222222222';
-const OTHER_PERIOD_ID = '33333333-3333-4333-8333-333333333333';
 
 const makeRequest = (body: unknown, raw = false) =>
   new NextRequest('http://localhost:3000/api/dashboard/payment-completions', {
@@ -67,31 +66,34 @@ describe('PUT /api/dashboard/payment-completions', () => {
     expect(data.error).toBe('Datos inválidos');
   });
 
-  it('returns 409 when there is no open period', async () => {
+  it('returns 404 when the period does not exist', async () => {
     mockSql.mockResolvedValueOnce([]);
     const res = await PUT(makeRequest(validBody(true)));
-    expect(res.status).toBe(409);
-    expect(mockSql).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(404);
+    expect(writeStatements()).toEqual([]);
   });
 
-  it('returns 409 when period_id is not the open period', async () => {
-    mockSql.mockResolvedValueOnce([{ id: OTHER_PERIOD_ID }]);
+  it('marks on a period that is not the global default (is_open = false)', async () => {
+    mockSql
+      .mockResolvedValueOnce([{ id: PERIOD_ID, is_open: false }])
+      .mockResolvedValueOnce([]);
     const res = await PUT(makeRequest(validBody(true)));
-    const data = await res.json();
-    expect(res.status).toBe(409);
-    expect(data.error).toBe(
-      'Sólo se puede marcar el pago completado en el periodo activo'
-    );
-    expect(mockSql).toHaveBeenCalledTimes(1);
-    expect(writeStatements()).toEqual([]);
+    expect(res.status).toBe(200);
+    expect(mockSql.mock.calls[0][0].join('?')).not.toMatch(/is_open/);
+    expect(writeStatements()).toHaveLength(1);
   });
 
-  it('returns 409 when unmarking on a non-active period', async () => {
-    mockSql.mockResolvedValueOnce([{ id: OTHER_PERIOD_ID }]);
-    const res = await PUT(makeRequest(validBody(false)));
-    expect(res.status).toBe(409);
-    expect(mockSql).toHaveBeenCalledTimes(1);
-    expect(writeStatements()).toEqual([]);
+  it('creates the missing table (42P01) and retries the write', async () => {
+    mockSql
+      .mockResolvedValueOnce([{ id: PERIOD_ID }])
+      .mockRejectedValueOnce({ code: '42P01' })
+      .mockResolvedValue([]);
+    const res = await PUT(makeRequest(validBody(true)));
+    expect(res.status).toBe(200);
+    const queries = mockSql.mock.calls.map(([q]) => q.join('?'));
+    expect(queries[2]).toMatch(/CREATE TABLE IF NOT EXISTS/);
+    expect(queries[3]).toMatch(/CREATE INDEX IF NOT EXISTS/);
+    expect(queries[4]).toMatch(/INSERT INTO category_payment_completions/);
   });
 
   it('returns 404 when marking a category that does not exist (FK 23503)', async () => {

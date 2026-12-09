@@ -17,6 +17,19 @@ El KPI **Disponible Efectivo** del Dashboard estima cuánto efectivo queda libre
 
 Cuando una categoría con presupuesto se termina de pagar por **menos** de lo presupuestado (p. ej. presupuesto 500.000, pagado 430.000 y no habrá más pagos), el KPI sigue restando los 500.000, subestimando el efectivo disponible en 70.000. Hoy no hay forma de decirle al sistema "esta categoría ya quedó saldada para este periodo".
 
+## Clarifications
+
+### Session 2026-12-09
+
+- Q: ¿Qué color gana cuando una categoría marcada tiene gastos pendientes (morado) o sobregasto (rojo/amarillo)? → A: El verde de la marca gana sobre todos los colores, incluido el morado; si la categoría marcada tiene gastos pendientes (`pending_amount > 0`), se muestra además un indicador secundario pequeño (ícono con tooltip en español) para no ocultarlos.
+- Q: ¿El "total pagado" de una categoría marcada incluye gastos pendientes? → A: Sí; se usa efectivo + débito tal como ya lo calcula el Dashboard (incluye pendientes), la misma cifra de la rama "sin presupuesto" de la fórmula actual.
+- Q: ¿El checkbox aparece en todas las categorías o sólo en las que tienen presupuesto efectivo/débito > 0? → A: En todas las categorías de la tabla; en las que no tienen presupuesto efectivo/débito sólo cambia el color (el KPI no varía).
+- Q: ¿Qué pasa con las marcas al eliminar una categoría o un periodo, y se pueden editar marcas de periodos no activos? → A: La marca existe como registro único por (categoría, periodo); si existe, la categoría está marcada, y al desmarcar se elimina. Se borra en cascada al eliminar la categoría o el periodo. Sólo se puede marcar o desmarcar en el periodo activo, y el servidor rechaza los cambios sobre otros periodos. Las marcas de periodos no activos se conservan y reaparecen al reactivarlos.
+- Q: ¿El guardado de la marca es optimista o espera al servidor? → A: Es optimista: la UI y el KPI cambian al instante y se revierten con un mensaje de error en español si falla. La petición envía el estado deseado (marcar/desmarcar), no un "alternar", así que repetirla da el mismo resultado. En clics rápidos gana la última acción: se ignoran las respuestas viejas de la misma categoría.
+- Q: ¿El filtro "sólo categorías sin pagos" debe mostrar una categoría marcada que no tiene gastos? → A: No; el filtro oculta las categorías marcadas, porque el usuario ya las declaró saldadas. Las no marcadas siguen filtrándose como hoy (sin gastos).
+- Q: ¿Cómo se refleja el ajuste en el texto del KPI "Disponible Efectivo"? → A: La línea "Obligaciones: X" muestra el valor ya ajustado, sin texto adicional, y el tooltip de la tarjeta se actualiza para explicar que las categorías marcadas como pago completado usan lo realmente pagado en vez del presupuesto.
+- Q: Si el Dashboard está abierto en dos pestañas o paneles a la vez (vista dividida), ¿una marca hecha en uno debe verse al instante en el otro? → A: No se exige sincronización en vivo; la otra instancia muestra la marca al recargar o volver a abrir el Dashboard. Como cada petición envía el estado deseado, una instancia desactualizada no corrompe la marca (gana la última acción guardada).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Marcar una categoría como pago completado y ver el KPI corregido (Priority: P1)
@@ -74,29 +87,40 @@ La marca de pago completado aplica sólo al periodo en que se hizo. Al pasar a u
 - **Categoría presupuestada sólo con tarjeta de crédito**: su presupuesto efectivo/débito es 0, así que el KPI ya usa lo gastado; marcarla sólo afecta el color.
 - **Categorías excluidas por el filtro del Dashboard**: el KPI "Disponible Efectivo" ignora filtros; la marca de una categoría excluida sigue afectando el KPI aunque la fila no se vea.
 - **Gastos pendientes**: el monto pagado usado para una categoría marcada es el mismo monto efectivo + débito que el KPI ya usa para categorías sin presupuesto (incluye pendientes).
+- **Categoría marcada con gastos pendientes o sobregasto**: se muestra en verde (la marca tiene prioridad sobre morado/rojo/amarillo); si tiene pendientes, aparece además un indicador secundario con tooltip en español.
+- **Categoría con presupuesto marcada sin gastos**: aporta 0 a las Obligaciones (debe cubrirse con una prueba).
+- **Intento de marcar en un periodo que no es el activo** (p. ej. petición con un periodo obsoleto): el servidor lo rechaza, el checkbox se revierte y se muestra un error en español.
+- **Eliminación de categoría o periodo**: sus marcas se eliminan con ellos.
 - **Fallo al guardar la marca**: el checkbox vuelve a su estado anterior, el KPI no cambia y se muestra un mensaje de error en español.
-- **Clics repetidos rápidos**: el estado final mostrado coincide con el último estado guardado.
+- **Filtro "sólo categorías sin pagos" activo**: las categorías marcadas se ocultan aunque no tengan gastos; al desmarcarlas vuelven a aparecer si siguen sin gastos.
+- **Dashboard abierto en dos pestañas o paneles**: una marca hecha en una instancia no se propaga en vivo a la otra; aparece al recargar. Si la instancia desactualizada envía otro cambio, prevalece el último guardado.
+- **Clics repetidos rápidos**: gana la última acción del usuario; las respuestas tardías de peticiones anteriores de la misma categoría se ignoran y no revierten el estado mostrado.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: El Dashboard MUST mostrar un checkbox a la izquierda del nombre de cada categoría en la tabla de resumen de categorías.
+- **FR-001**: El Dashboard MUST mostrar un checkbox a la izquierda del nombre de cada categoría en la tabla de resumen de categorías, en todas las categorías, tengan o no presupuesto efectivo/débito.
 - **FR-002**: Users MUST poder marcar y desmarcar el checkbox para indicar que los pagos de esa categoría están completos en el periodo mostrado.
-- **FR-003**: El sistema MUST guardar la marca por combinación categoría + periodo, de forma persistente (sobrevive a recargas, cierres de sesión y uso desde otros dispositivos).
-- **FR-004**: El cálculo de Obligaciones del KPI "Disponible Efectivo" MUST usar, para cada categoría marcada, su total pagado en efectivo + débito del periodo, en lugar de su presupuesto efectivo/débito.
+- **FR-003**: El sistema MUST guardar la marca por combinación categoría + periodo, de forma persistente (sobrevive a recargas, cierres de sesión y uso desde otros dispositivos). Si existe el registro, la categoría está marcada, y desmarcar lo elimina. Las marcas MUST eliminarse en cascada al borrar la categoría o el periodo.
+- **FR-004**: El cálculo de Obligaciones del KPI "Disponible Efectivo" MUST usar, para cada categoría marcada, su total pagado en efectivo + débito del periodo (incluidos gastos pendientes, la misma cifra que ya usa el Dashboard), en lugar de su presupuesto efectivo/débito.
 - **FR-005**: Para categorías no marcadas, el cálculo MUST mantenerse exactamente igual al actual (presupuesto efectivo/débito si es > 0; si no, efectivo + débito gastado).
 - **FR-006**: El KPI y el detalle "Obligaciones" MUST actualizarse inmediatamente tras marcar o desmarcar, sin recargar la página.
-- **FR-007**: Una categoría marcada MUST mostrarse en la tabla con el mismo color verde que se usa para categorías cuyo pago está completo.
+- **FR-007**: Una categoría marcada MUST mostrarse en la tabla con el mismo color verde que se usa para categorías cuyo pago está completo. Este verde tiene prioridad sobre todos los demás colores de estado: morado (pendientes), blanco (sin gastos), rojo y amarillo (sobregasto).
+- **FR-007a**: Si una categoría marcada tiene gastos pendientes, la celda MUST mostrar además un indicador secundario (ícono con tooltip en español) que avise de los pendientes.
 - **FR-008**: Al desmarcar, la categoría MUST volver al color que le corresponde según las reglas de color existentes.
 - **FR-009**: La marca MUST aplicar sólo al periodo en que se hizo; otros periodos no se ven afectados.
-- **FR-010**: La marca MUST afectar únicamente el KPI "Disponible Efectivo"; los demás KPIs, columnas y totales del Dashboard (saldo, restantes, totales por método de pago) MUST permanecer sin cambios.
-- **FR-011**: Si guardar la marca falla, el sistema MUST revertir el checkbox a su estado previo y mostrar un mensaje de error en español.
+- **FR-009a**: Sólo se MUST permitir marcar o desmarcar en el periodo activo. El servidor MUST rechazar los cambios sobre cualquier otro periodo. Las marcas de periodos no activos se conservan sin cambios.
+- **FR-010**: Entre los valores numéricos, la marca MUST afectar únicamente el KPI "Disponible Efectivo"; los demás KPIs, columnas y totales del Dashboard (saldo, restantes, totales por método de pago) MUST permanecer sin cambios. Sus otros efectos son sólo visuales y de filtrado (FR-007, FR-007a, FR-011b).
+- **FR-011**: El guardado MUST ser optimista: checkbox, color y KPI cambian al instante. Si guardar falla, el sistema MUST revertir el checkbox a su estado previo y mostrar un mensaje de error en español.
+- **FR-011a**: Cada petición MUST enviar el estado deseado (marcada/no marcada), no un "alternar", para que repetirla dé el mismo resultado. Ante clics rápidos, MUST prevalecer la última acción del usuario y se MUST ignorar las respuestas tardías de peticiones anteriores de la misma categoría.
+- **FR-011b**: El filtro del Dashboard "sólo categorías sin pagos" MUST excluir las categorías marcadas, además de las que tienen gastos.
+- **FR-011c**: La línea "Obligaciones" del KPI MUST mostrar el valor ya ajustado por las marcas, y el tooltip de la tarjeta "Disponible Efectivo" MUST explicar en español que las categorías marcadas como pago completado usan lo realmente pagado (efectivo + débito) en lugar de su presupuesto.
 - **FR-012**: El checkbox MUST tener una etiqueta accesible/tooltip en español que explique su efecto (p. ej. "Marcar pago completado").
 
 ### Key Entities
 
-- **Marca de pago completado**: indica que el usuario declaró completos los pagos de una categoría en un periodo. Atributos: categoría, periodo, estado (marcada/no marcada), fecha de la última modificación. Como máximo una por categoría y periodo.
+- **Marca de pago completado**: indica que el usuario declaró completos los pagos de una categoría en un periodo. Atributos: categoría, periodo, fecha de la última modificación. Si existe el registro, la categoría está marcada; si no, está desmarcada. Hay como máximo uno por categoría y periodo, y se elimina en cascada con su categoría o su periodo.
 - **Categoría** (existente): recibe la marca; su presupuesto efectivo/débito y su total pagado efectivo + débito del periodo alimentan el KPI.
 - **Periodo** (existente): ámbito temporal de la marca.
 
@@ -104,7 +128,7 @@ La marca de pago completado aplica sólo al periodo en que se hizo. Al pasar a u
 
 ### Measurable Outcomes
 
-- **SC-001**: Para una categoría marcada con presupuesto P y pagado efectivo/débito R, el Disponible Efectivo cambia exactamente en (P − R) respecto al valor sin marcar, en el 100% de los casos verificados.
+- **SC-001**: Para una categoría marcada con presupuesto efectivo/débito P > 0 y pagado efectivo/débito R (incluidos pendientes), el Disponible Efectivo cambia exactamente en (P − R) respecto al valor sin marcar, en el 100% de los casos verificados (si P = 0, el KPI no cambia).
 - **SC-002**: El usuario puede marcar o desmarcar una categoría y ver el KPI y el color actualizados en menos de 1 segundo percibido.
 - **SC-003**: El 100% de las marcas hechas persisten al recargar la página y al volver al mismo periodo.
 - **SC-004**: Con todas las categorías desmarcadas, el valor del KPI es idéntico al que se obtenía antes de esta funcionalidad.
@@ -115,7 +139,7 @@ La marca de pago completado aplica sólo al periodo en que se hizo. Al pasar a u
 - La aplicación tiene un único usuario (login por contraseña), por lo que la marca es global y no por usuario.
 - El Dashboard muestra el periodo activo; la marca se asocia a ese periodo.
 - "Total pagado" significa la suma de gastos en efectivo + débito de la categoría en el periodo, la misma cifra que el KPI ya usa para categorías sin presupuesto (incluye gastos pendientes).
-- El verde de una categoría marcada tiene prioridad sobre los demás colores de estado (rojo/amarillo por sobregasto, blanco sin gastos, morado por pendientes).
 - La marca no se borra automáticamente si se agregan o eliminan gastos; el usuario la desmarca manualmente si es necesario.
 - No se requiere marcar/desmarcar en bloque ni mostrar la marca fuera del Dashboard (simulaciones, exportes, asistente) en esta versión.
-- Los periodos cerrados mantienen sus marcas como parte de sus datos congelados.
+- Los periodos no activos mantienen sus marcas sin cambios (sólo el periodo activo es editable, ver FR-009a).
+- El filtro por fondo de la ruta del Dashboard hoy no se usa en esta vista; si se activara, el total pagado de las categorías marcadas quedaría filtrado por fondo (fuera de alcance en esta versión).

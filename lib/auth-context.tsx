@@ -17,9 +17,14 @@ import {
   showActivePeriodRetryNotification,
   showSessionStorageErrorNotification,
 } from './active-period-notifications';
+import { installSessionGuard } from './session-guard';
+
+// At load time: child providers fetch before any effect here runs.
+installSessionGuard();
 
 type AuthContextType = {
   isAuthenticated: boolean;
+  /** false: wrong password. Throws with a message for any other failure. */
   login: (password: string) => Promise<boolean>;
   logout: () => void;
   activePeriod: Period | null;
@@ -282,18 +287,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
 
         return true;
-      } else {
-        return false;
       }
+      if (response.status === 401) return false;
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.message ?? 'No se pudo iniciar sesión.');
     } catch (error) {
       console.error('Login error:', error);
-      return false;
+      throw error;
     }
   };
 
   const logout = () => {
     setIsAuthenticated(false);
     localStorage.removeItem('auth');
+    // The cookie is not readable from here: only the server can remove it.
+    void fetch('/api/auth/logout', { method: 'POST' })?.catch?.((error) =>
+      console.warn('Failed to close the session on the server:', error)
+    );
 
     // Clear active period state and session storage
     setActivePeriod(null);

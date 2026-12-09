@@ -44,7 +44,7 @@ export function NoActivePeriodFallback({
         <CalendarRange className="h-4 w-4" />
         <AlertDescription className="flex items-center justify-between">
           <span>
-            No hay periodo activo. Activa un periodo para ver los datos.
+            No hay periodo seleccionado. Elige un periodo para ver los datos.
           </span>
           <Button
             onClick={() => router.push('/periodos')}
@@ -139,7 +139,9 @@ export function NoActivePeriodFallback({
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle className="h-4 w-4 text-green-500" />
-                  <span>Haz clic en "Abrir" para activarlo</span>
+                  <span>
+                    Haz clic en "Usar en esta ventana" para trabajar en él
+                  </span>
                 </div>
               </div>
               <Button

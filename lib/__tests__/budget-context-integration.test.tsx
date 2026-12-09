@@ -179,7 +179,11 @@ describe('Budget Context Session Storage Integration', () => {
       expect(getByTestId('loading')).toHaveTextContent('Not loading');
     });
 
-    // Should save period to storage after loading from server
-    expect(mockActiveStorage.saveActivePeriod).toHaveBeenCalledWith(mockPeriod);
+    // Should save period to storage after loading from server (the server
+    // is_open flag is kept as is_default; is_open means selected in this tab)
+    expect(mockActiveStorage.saveActivePeriod).toHaveBeenCalledWith({
+      ...mockPeriod,
+      is_default: true,
+    });
   });
 });

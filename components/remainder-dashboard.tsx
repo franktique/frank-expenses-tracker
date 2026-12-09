@@ -199,6 +199,7 @@ export function RemainderDashboard() {
     dbConnectionError,
     estudioFilter,
     agrupadorFilter,
+    budgetActivePeriod?.id, // refetch when this tab switches period
   ]);
 
   // Loading state

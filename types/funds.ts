@@ -578,6 +578,8 @@ export interface Period {
   year: number;
   is_open: boolean;
   isOpen: boolean;
+  /** Server is_open flag (global default) when is_open means "selected here". */
+  is_default?: boolean;
 }
 
 export const PeriodSchema = z.object({

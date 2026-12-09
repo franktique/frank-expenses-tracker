@@ -6,6 +6,7 @@
  */
 
 import { Period } from '../types/funds';
+import { applyLocalPeriodSelection } from './local-period';
 import {
   categorizeError,
   retryWithBackoff,
@@ -118,17 +119,14 @@ async function fetchPeriodsFromAPI(): Promise<Period[]> {
   const response = await fetchWithTimeout('/api/periods', {}, 10000);
   const data = await handleApiResponse(response);
 
-  // Normalize period data to ensure consistent property names
-  return data.map((period: any) => ({
-    ...period,
-    // Ensure both properties exist for compatibility
-    is_open: period.is_open || period.isOpen || false,
-    isOpen: period.is_open || period.isOpen || false,
-  }));
+  // is_open/isOpen become "selected in this tab"; the server flag is kept
+  // as is_default (see lib/local-period.ts)
+  return applyLocalPeriodSelection(data).periods;
 }
 
 /**
- * Identifies the active period from a list of periods
+ * Identifies this tab's active period (already resolved by
+ * applyLocalPeriodSelection: local selection, else the server default)
  */
 function findActivePeriod(periods: Period[]): Period | null {
   return periods.find((period) => period.is_open || period.isOpen) || null;

@@ -1,0 +1,91 @@
+$ npx tsx verify/check.mjs && npx jest lib/conciliacion
+mutate un-veredicto
+files components/conciliacion/cubetas.ts, lib/conciliacion/arreglos.ts, lib/conciliacion/asignacion.ts, lib/conciliacion/conciliar.ts
+planted 60 of 1112 possible edits (sampled, seed 1, at most 60).
+killed    48 (6 by a timeout). The check failed on a planted defect.
+survived  12. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     48 of 60 caught of the defects that ran, 80%. Without the 6 that only ran out of time: 42 of 60, 70%.
+
+survivors. Each is a defect the check did not notice.
+  components/conciliacion/cubetas.ts:14  word: 'cuadra' becomes 'alerta'
+  components/conciliacion/cubetas.ts:67  word: 'tarjeta' becomes 'alerta'
+  lib/conciliacion/arreglos.ts:6  word: 'credit' becomes 'cash'
+  lib/conciliacion/arreglos.ts:6  word: 'debit' becomes 'tarjeta_equivocada'
+  lib/conciliacion/conciliar.ts:82  word: 'credit' becomes 'monto_distinto'
+  lib/conciliacion/conciliar.ts:82  word: 'credit' becomes 'veredicto'
+  lib/conciliacion/conciliar.ts:113  compare: === becomes !==
+  lib/conciliacion/conciliar.ts:113  number: 0 becomes 1
+  lib/conciliacion/conciliar.ts:173  number: 7 becomes 8
+  lib/conciliacion/conciliar.ts:213  number: 100 becomes 101
+  lib/conciliacion/conciliar.ts:345  compare: <= becomes <
+  lib/conciliacion/conciliar.ts:348  operand: delete && alertas[0]
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  components/conciliacion/cubetas.ts:14  word: 'cuadra' becomes 'alerta'
+  survived  components/conciliacion/cubetas.ts:67  word: 'tarjeta' becomes 'alerta'
+  killed    components/conciliacion/cubetas.ts:79  condition: l.decision === 'reclamar' becomes false. exit 1
+  killed    components/conciliacion/cubetas.ts:81  compare: !== becomes ===. exit 1
+  killed    components/conciliacion/cubetas.ts:83  word: 'sospechoso' becomes 'aceptado'. exit 1
+  killed    components/conciliacion/cubetas.ts:90  word: 'valor' becomes 'cuadra'. exit 1
+  killed    components/conciliacion/cubetas.ts:135  word: 'reclamar' becomes 'valor'. exit 1
+  killed    components/conciliacion/cubetas.ts:135  word: 'reclamar' becomes 'cuadra'. exit 1
+  killed    components/conciliacion/cubetas.ts:137  compare: === becomes !==. exit 1
+  killed    components/conciliacion/cubetas.ts:137  word: 'cuadra' becomes 'alerta'. exit 1
+  killed    components/conciliacion/cubetas.ts:139  word: 'correcto' becomes 'alerta'. exit 1
+  killed    components/conciliacion/cubetas.ts:140  word: 'cargo_banco' becomes 'cuadra'. exit 1
+  survived  lib/conciliacion/arreglos.ts:6  word: 'credit' becomes 'cash'
+  survived  lib/conciliacion/arreglos.ts:6  word: 'debit' becomes 'tarjeta_equivocada'
+  killed    lib/conciliacion/arreglos.ts:30  word: 'tarjeta_equivocada' becomes 'monto_distinto'. exit 1
+  killed    lib/conciliacion/arreglos.ts:33  word: 'credit' becomes 'no_registrado'. exit 1
+  killed    lib/conciliacion/arreglos.ts:39  condition: l.veredicto !== 'monto_distinto' || !l.gastos[0] becomes true. exit 1
+  killed    lib/conciliacion/arreglos.ts:39  operand: delete l.veredicto !== 'monto_distinto' ||. exit 1
+  killed    lib/conciliacion/arreglos.ts:39  word: 'monto_distinto' becomes 'credit'. exit 1
+  killed    lib/conciliacion/arreglos.ts:51  word: 'sospechoso' becomes 'no_registrado'. exit 1
+  killed    lib/conciliacion/arreglos.ts:56  word: 'credit' becomes 'cash'. exit 1
+  killed    lib/conciliacion/asignacion.ts:25  compare: !== becomes ===. timed out after 50 s
+  killed    lib/conciliacion/asignacion.ts:41  condition: grupo becomes false. exit 1
+  killed    lib/conciliacion/asignacion.ts:52  arithmetic: + becomes -. timed out after 50 s
+  killed    lib/conciliacion/asignacion.ts:73  arithmetic: + becomes -. timed out after 50 s
+  survived  lib/conciliacion/conciliar.ts:82  word: 'credit' becomes 'monto_distinto'
+  survived  lib/conciliacion/conciliar.ts:82  word: 'credit' becomes 'veredicto'
+  killed    lib/conciliacion/conciliar.ts:87  logic: || becomes &&. exit 1
+  killed    lib/conciliacion/conciliar.ts:87  number: 1 becomes 0. exit 1
+  killed    lib/conciliacion/conciliar.ts:110  condition: dias > ventana becomes true. timed out after 50 s
+  survived  lib/conciliacion/conciliar.ts:113  compare: === becomes !==
+  survived  lib/conciliacion/conciliar.ts:113  number: 0 becomes 1
+  killed    lib/conciliacion/conciliar.ts:153  word: 'cuadra' becomes 'tarjeta_equivocada'. exit 1
+  killed    lib/conciliacion/conciliar.ts:153  number: 0 becomes 1. exit 1
+  killed    lib/conciliacion/conciliar.ts:170  number: 7 becomes 8. exit 1
+  killed    lib/conciliacion/conciliar.ts:170  word: 'cuadra' becomes 'tarjeta_equivocada'. timed out after 50 s
+  killed    lib/conciliacion/conciliar.ts:170  word: 'cuadra' becomes 'monto_distinto'. timed out after 50 s
+  killed    lib/conciliacion/conciliar.ts:170  word: 'cuadra' becomes 'veredicto'. exit 1
+  survived  lib/conciliacion/conciliar.ts:173  number: 7 becomes 8
+  killed    lib/conciliacion/conciliar.ts:174  word: 'tarjeta_equivocada' becomes 'monto_distinto'. exit 1
+  killed    lib/conciliacion/conciliar.ts:176  word: 'tarjeta_equivocada' becomes 'cuadra'. exit 1
+  survived  lib/conciliacion/conciliar.ts:213  number: 100 becomes 101
+  killed    lib/conciliacion/conciliar.ts:281  condition: v > resta + tolerancia becomes true. exit 1
+  killed    lib/conciliacion/conciliar.ts:282  arithmetic: - becomes +. exit 1
+  killed    lib/conciliacion/conciliar.ts:315  word: 'pago' becomes 'compra'. exit 1
+  killed    lib/conciliacion/conciliar.ts:320  logic: && becomes ||. exit 1
+  killed    lib/conciliacion/conciliar.ts:327  word: 'pago' becomes 'tarjeta_equivocada'. exit 1
+  survived  lib/conciliacion/conciliar.ts:345  compare: <= becomes <
+  killed    lib/conciliacion/conciliar.ts:347  number: 0 becomes 1. exit 1
+  survived  lib/conciliacion/conciliar.ts:348  operand: delete && alertas[0]
+  killed    lib/conciliacion/conciliar.ts:357  condition: !r && (linea.cuota ?? 1) <= 1 becomes true. exit 1
+  killed    lib/conciliacion/conciliar.ts:357  condition: !r && (linea.cuota ?? 1) <= 1 becomes false. exit 1
+  killed    lib/conciliacion/conciliar.ts:380  word: 'cuota_desfasada' becomes 'avance'. exit 1
+  killed    lib/conciliacion/conciliar.ts:383  word: 'cuadra' becomes 'veredicto'. exit 1
+  killed    lib/conciliacion/conciliar.ts:384  logic: || becomes &&. exit 1
+  killed    lib/conciliacion/conciliar.ts:385  operand: delete || linea.fecha < historialDesde. exit 1
+  killed    lib/conciliacion/conciliar.ts:395  compare: < becomes <=. exit 1
+  killed    lib/conciliacion/conciliar.ts:397  compare: < becomes <=. exit 1
+  killed    lib/conciliacion/conciliar.ts:410  logic: && becomes ||. exit 1
+  killed    lib/conciliacion/conciliar.ts:429  word: 'tarjeta_equivocada' becomes 'cuadra'. exit 1

@@ -1,0 +1,168 @@
+ts	id	event	commit	hash	note	result
+2026-12-09T19:52:14Z	un-veredicto	add	0ffb1bd	b1b3746ebfaa261b	Every statement line has exactly one verdict that its expenses support, is shown exactly once, and the parts add up to what the bank charges	unchecked
+2026-12-09T19:52:14Z	estado-valido	add	0ffb1bd	b1b3746ebfaa261b	The state is the registered expenses and the decisions; the input order never changes the verdicts	unchecked
+2026-12-09T19:52:14Z	arreglos	add	0ffb1bd	b1b3746ebfaa261b	Move, correct, register and decide each clear exactly one pending thing and change nothing else	unchecked
+2026-12-09T19:52:15Z	cuando-se-puede	add	0ffb1bd	b1b3746ebfaa261b	A fix is refused unless its charge has that problem and no decision yet	unchecked
+2026-12-09T19:52:15Z	despues-del-arreglo	add	0ffb1bd	b1b3746ebfaa261b	After a fix one more charge matches and one less is pending	unchecked
+2026-12-09T19:52:15Z	todo-se-aclara	add	0ffb1bd	b1b3746ebfaa261b	From any state with pending things, zero pending is reached when the owner acts on each	unchecked
+2026-12-09T19:52:15Z	un-veredicto	run	0ffb1bd	b1b3746ebfaa261b	exit 0, 2.6 s	holds
+2026-12-09T19:52:17Z	estado-valido	run	0ffb1bd	b1b3746ebfaa261b	exit 0, 2.6 s	holds
+2026-12-09T19:52:20Z	arreglos	run	0ffb1bd	b1b3746ebfaa261b	exit 0, 2.7 s	holds
+2026-12-09T19:52:23Z	cuando-se-puede	run	0ffb1bd	b1b3746ebfaa261b	exit 0, 2.6 s	holds
+2026-12-09T19:52:25Z	despues-del-arreglo	run	0ffb1bd	b1b3746ebfaa261b	exit 0, 2.7 s	holds
+2026-12-09T19:52:28Z	todo-se-aclara	run	0ffb1bd	b1b3746ebfaa261b	exit 0, 2.7 s	holds
+2026-12-09T19:52:31Z	extracto-al-peso	add	0ffb1bd	a1acf74a58394fff	A parsed statement adds up to its printed totals within 10 pesos, and one that does not is marked as misread	unchecked
+2026-12-09T19:52:31Z	parecido	add	0ffb1bd	fed73f2ce36fbda4	Alerts and name similarity only fire on the cases the tests name	unchecked
+2026-12-09T19:52:31Z	extracto-al-peso	run	0ffb1bd	a1acf74a58394fff	exit 0, 1 s	holds
+2026-12-09T19:52:32Z	parecido	run	0ffb1bd	fed73f2ce36fbda4	exit 0, 0.9 s	holds
+2026-12-09T19:52:41Z	waived-app-conciliacion-page-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-app-sidebar-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-conciliacion-view-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-extras-ts	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-fila-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-hallazgos-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-plazo-ts	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-proximas-cuotas-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-reclamo-ts	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-registrar-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-resumen-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-subir-extractos-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-tarjetas-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-conciliacion-use-conciliacion-ts	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:41Z	waived-components-split-view-panel-tsx	waive	0ffb1bd		Screen layout and copy; driven by the click test and the screenshots	waived
+2026-12-09T19:52:42Z	waived-app-api-conciliacion-decisiones-route-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-app-api-conciliacion-extractos-id-route-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-app-api-conciliacion-extractos-route-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-app-api-conciliacion-route-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-app-api-migrate-conciliacion-route-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-lib-conciliacion-servidor-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-lib-conciliacion-tablas-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-lib-conciliacion-pdf-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-lib-db-ts	waive	0ffb1bd		Reads and writes the database with no rules of its own; driven by pnpm conciliacion:probar and the click test on a local database	waived
+2026-12-09T19:52:42Z	waived-lib-conciliacion-vinculos-ts	waive	0ffb1bd		A guess the owner sees and can change; checked by pnpm conciliacion:probar on the five real statements	waived
+2026-12-09T19:52:42Z	waived-scripts-conciliacion-dev-local-ts	waive	0ffb1bd		Local test tooling and types, not shipped behavior	waived
+2026-12-09T19:52:42Z	waived-scripts-conciliacion-escenario-ts	waive	0ffb1bd		Local test tooling and types, not shipped behavior	waived
+2026-12-09T19:52:42Z	waived-scripts-conciliacion-leer-carpeta-ts	waive	0ffb1bd		Local test tooling and types, not shipped behavior	waived
+2026-12-09T19:52:42Z	waived-scripts-conciliacion-probar-conciliacion-ts	waive	0ffb1bd		Local test tooling and types, not shipped behavior	waived
+2026-12-09T19:52:42Z	waived-scripts-conciliacion-probar-extractos-ts	waive	0ffb1bd		Local test tooling and types, not shipped behavior	waived
+2026-12-09T19:52:42Z	waived-types-conciliacion-ts	waive	0ffb1bd		Local test tooling and types, not shipped behavior	waived
+2026-12-09T19:54:50Z	un-veredicto	mutate	0ffb1bd	c9c81a7c7ce039fd	killed 48 (6 by a timeout), survived 72, invalid 0. 120 planted of 1044 possible, seed 1. Report in verify/mutation/un-veredicto.txt	killed 48 of 120
+2026-12-09T19:54:50Z	estado-valido	mutate	0ffb1bd	c9c81a7c7ce039fd	killed 48 (6 by a timeout), survived 72, invalid 0. 120 planted of 1044 possible, seed 1. Report in verify/mutation/estado-valido.txt	killed 48 of 120
+2026-12-09T19:54:50Z	arreglos	mutate	0ffb1bd	c9c81a7c7ce039fd	killed 48 (6 by a timeout), survived 72, invalid 0. 120 planted of 1044 possible, seed 1. Report in verify/mutation/arreglos.txt	killed 48 of 120
+2026-12-09T19:54:50Z	cuando-se-puede	mutate	0ffb1bd	c9c81a7c7ce039fd	killed 48 (6 by a timeout), survived 72, invalid 0. 120 planted of 1044 possible, seed 1. Report in verify/mutation/cuando-se-puede.txt	killed 48 of 120
+2026-12-09T19:54:50Z	despues-del-arreglo	mutate	0ffb1bd	c9c81a7c7ce039fd	killed 48 (6 by a timeout), survived 72, invalid 0. 120 planted of 1044 possible, seed 1. Report in verify/mutation/despues-del-arreglo.txt	killed 48 of 120
+2026-12-09T19:54:50Z	todo-se-aclara	mutate	0ffb1bd	c9c81a7c7ce039fd	killed 48 (6 by a timeout), survived 72, invalid 0. 120 planted of 1044 possible, seed 1. Report in verify/mutation/todo-se-aclara.txt	killed 48 of 120
+2026-12-09T19:55:34Z	extracto-al-peso	mutate	0ffb1bd	a1acf74a58394fff	killed 21, survived 99, invalid 0. 120 planted of 810 possible, seed 1. Report in verify/mutation/extracto-al-peso.txt	killed 21 of 120
+2026-12-09T19:56:17Z	parecido	mutate	a1153b4	fed73f2ce36fbda4	killed 15, survived 105, invalid 0. 120 planted of 400 possible, seed 1. Report in verify/mutation/parecido.txt	killed 15 of 120
+2026-12-09T20:01:59Z	un-veredicto	amend	ebfb819	77e4cbd9b62ec33e	was {"property":"Every statement line has exactly one verdict that its expenses support, is shown exactly once, and the parts add up to what the bank charges","covers":"lib/conciliacion/conciliar.ts,lib/conciliacion/asignacion.ts,lib/conciliacion/arreglos.ts,components/conciliacion/cubetas.ts","command":"npx tsx verify/check.mjs","level":"exhaustive"} evidence: the mutation report showed list and colour mix-ups passing; the model now checks them and Jest joins the command	unchecked
+2026-12-09T20:01:59Z	estado-valido	amend	ebfb819	77e4cbd9b62ec33e	was {"property":"The state is the registered expenses and the decisions; the input order never changes the verdicts","covers":"lib/conciliacion/conciliar.ts,lib/conciliacion/asignacion.ts,lib/conciliacion/arreglos.ts,components/conciliacion/cubetas.ts","command":"npx tsx verify/check.mjs","level":"exhaustive"} evidence: the mutation report showed list and colour mix-ups passing; the model now checks them and Jest joins the command	unchecked
+2026-12-09T20:01:59Z	arreglos	amend	ebfb819	77e4cbd9b62ec33e	was {"property":"Move, correct, register and decide each clear exactly one pending thing and change nothing else","covers":"lib/conciliacion/conciliar.ts,lib/conciliacion/asignacion.ts,lib/conciliacion/arreglos.ts,components/conciliacion/cubetas.ts","command":"npx tsx verify/check.mjs","level":"exhaustive"} evidence: the mutation report showed list and colour mix-ups passing; the model now checks them and Jest joins the command	unchecked
+2026-12-09T20:01:59Z	cuando-se-puede	amend	ebfb819	77e4cbd9b62ec33e	was {"property":"A fix is refused unless its charge has that problem and no decision yet","covers":"lib/conciliacion/conciliar.ts,lib/conciliacion/asignacion.ts,lib/conciliacion/arreglos.ts,components/conciliacion/cubetas.ts","command":"npx tsx verify/check.mjs","level":"exhaustive"} evidence: the mutation report showed list and colour mix-ups passing; the model now checks them and Jest joins the command	unchecked
+2026-12-09T20:01:59Z	despues-del-arreglo	amend	ebfb819	77e4cbd9b62ec33e	was {"property":"After a fix one more charge matches and one less is pending","covers":"lib/conciliacion/conciliar.ts,lib/conciliacion/asignacion.ts,lib/conciliacion/arreglos.ts,components/conciliacion/cubetas.ts","command":"npx tsx verify/check.mjs","level":"exhaustive"} evidence: the mutation report showed list and colour mix-ups passing; the model now checks them and Jest joins the command	unchecked
+2026-12-09T20:01:59Z	todo-se-aclara	amend	ebfb819	77e4cbd9b62ec33e	was {"property":"From any state with pending things, zero pending is reached when the owner acts on each","covers":"lib/conciliacion/conciliar.ts,lib/conciliacion/asignacion.ts,lib/conciliacion/arreglos.ts,components/conciliacion/cubetas.ts","command":"npx tsx verify/check.mjs","level":"exhaustive"} evidence: the mutation report showed list and colour mix-ups passing; the model now checks them and Jest joins the command	unchecked
+2026-12-09T20:01:59Z	un-veredicto	run	ebfb819	77e4cbd9b62ec33e	exit 0, 3.8 s	holds
+2026-12-09T20:02:03Z	estado-valido	run	ebfb819	77e4cbd9b62ec33e	exit 0, 3.5 s	holds
+2026-12-09T20:02:06Z	arreglos	run	ebfb819	77e4cbd9b62ec33e	exit 0, 3.5 s	holds
+2026-12-09T20:02:10Z	cuando-se-puede	run	ebfb819	77e4cbd9b62ec33e	exit 0, 3.6 s	holds
+2026-12-09T20:02:14Z	despues-del-arreglo	run	ebfb819	77e4cbd9b62ec33e	exit 0, 3.9 s	holds
+2026-12-09T20:02:17Z	todo-se-aclara	run	ebfb819	77e4cbd9b62ec33e	exit 0, 3.6 s	holds
+2026-12-09T20:02:21Z	extracto-al-peso	run	ebfb819	a1acf74a58394fff	exit 0, 1 s	holds
+2026-12-09T20:02:22Z	parecido	run	ebfb819	fed73f2ce36fbda4	exit 0, 0.9 s	holds
+2026-12-09T20:05:22Z	un-veredicto	mutate	ebfb819	77e4cbd9b62ec33e	killed 60 (2 by a timeout), survived 40, invalid 0. 100 planted of 1081 possible, seed 1. Report in verify/mutation/un-veredicto.txt	killed 60 of 100
+2026-12-09T20:05:22Z	estado-valido	mutate	ebfb819	77e4cbd9b62ec33e	killed 60 (2 by a timeout), survived 40, invalid 0. 100 planted of 1081 possible, seed 1. Report in verify/mutation/estado-valido.txt	killed 60 of 100
+2026-12-09T20:05:22Z	arreglos	mutate	ebfb819	77e4cbd9b62ec33e	killed 60 (2 by a timeout), survived 40, invalid 0. 100 planted of 1081 possible, seed 1. Report in verify/mutation/arreglos.txt	killed 60 of 100
+2026-12-09T20:05:22Z	cuando-se-puede	mutate	ebfb819	77e4cbd9b62ec33e	killed 60 (2 by a timeout), survived 40, invalid 0. 100 planted of 1081 possible, seed 1. Report in verify/mutation/cuando-se-puede.txt	killed 60 of 100
+2026-12-09T20:05:22Z	despues-del-arreglo	mutate	ebfb819	77e4cbd9b62ec33e	killed 60 (2 by a timeout), survived 40, invalid 0. 100 planted of 1081 possible, seed 1. Report in verify/mutation/despues-del-arreglo.txt	killed 60 of 100
+2026-12-09T20:05:22Z	todo-se-aclara	mutate	ebfb819	77e4cbd9b62ec33e	killed 60 (2 by a timeout), survived 40, invalid 0. 100 planted of 1081 possible, seed 1. Report in verify/mutation/todo-se-aclara.txt	killed 60 of 100
+2026-12-09T20:06:17Z	extracto-al-peso	mutate	ebfb819	a1acf74a58394fff	killed 18, survived 82, invalid 0. 100 planted of 810 possible, seed 1. Report in verify/mutation/extracto-al-peso.txt	killed 18 of 100
+2026-12-09T20:07:08Z	parecido	mutate	ebfb819	fed73f2ce36fbda4	killed 14, survived 86, invalid 0. 100 planted of 400 possible, seed 1. Report in verify/mutation/parecido.txt	killed 14 of 100
+2026-12-09T20:10:15Z	un-veredicto	run	714bdaa	81c766dedcebf8d5	exit 0, 3.5 s	holds
+2026-12-09T20:10:19Z	estado-valido	run	714bdaa	81c766dedcebf8d5	exit 0, 3.4 s	holds
+2026-12-09T20:10:22Z	arreglos	run	714bdaa	81c766dedcebf8d5	exit 0, 3.4 s	holds
+2026-12-09T20:10:26Z	cuando-se-puede	run	714bdaa	81c766dedcebf8d5	exit 0, 3.4 s	holds
+2026-12-09T20:10:29Z	despues-del-arreglo	run	714bdaa	81c766dedcebf8d5	exit 0, 3.4 s	holds
+2026-12-09T20:10:32Z	todo-se-aclara	run	714bdaa	81c766dedcebf8d5	exit 0, 3.4 s	holds
+2026-12-09T20:10:36Z	extracto-al-peso	run	714bdaa	a1acf74a58394fff	exit 0, 0.9 s	holds
+2026-12-09T20:10:37Z	parecido	run	714bdaa	fed73f2ce36fbda4	exit 0, 0.9 s	holds
+2026-12-09T20:12:21Z	un-veredicto	mutate	714bdaa	81c766dedcebf8d5	killed 59, survived 41, invalid 0. 100 planted of 1102 possible, seed 1. Report in verify/mutation/un-veredicto.txt	killed 59 of 100
+2026-12-09T20:12:21Z	estado-valido	mutate	714bdaa	81c766dedcebf8d5	killed 59, survived 41, invalid 0. 100 planted of 1102 possible, seed 1. Report in verify/mutation/estado-valido.txt	killed 59 of 100
+2026-12-09T20:12:21Z	arreglos	mutate	714bdaa	81c766dedcebf8d5	killed 59, survived 41, invalid 0. 100 planted of 1102 possible, seed 1. Report in verify/mutation/arreglos.txt	killed 59 of 100
+2026-12-09T20:12:21Z	cuando-se-puede	mutate	714bdaa	81c766dedcebf8d5	killed 59, survived 41, invalid 0. 100 planted of 1102 possible, seed 1. Report in verify/mutation/cuando-se-puede.txt	killed 59 of 100
+2026-12-09T20:12:21Z	despues-del-arreglo	mutate	714bdaa	81c766dedcebf8d5	killed 59, survived 41, invalid 0. 100 planted of 1102 possible, seed 1. Report in verify/mutation/despues-del-arreglo.txt	killed 59 of 100
+2026-12-09T20:12:21Z	todo-se-aclara	mutate	714bdaa	81c766dedcebf8d5	killed 59, survived 41, invalid 0. 100 planted of 1102 possible, seed 1. Report in verify/mutation/todo-se-aclara.txt	killed 59 of 100
+2026-12-09T20:12:56Z	extracto-al-peso	mutate	714bdaa	a1acf74a58394fff	killed 52, survived 48, invalid 0. 100 planted of 810 possible, seed 1. Report in verify/mutation/extracto-al-peso.txt	killed 52 of 100
+2026-12-09T20:13:32Z	parecido	mutate	714bdaa	fed73f2ce36fbda4	killed 14, survived 86, invalid 0. 100 planted of 400 possible, seed 1. Report in verify/mutation/parecido.txt	killed 14 of 100
+2026-12-09T20:13:38Z	un-veredicto	sync	714bdaa	81c766dedcebf8d5	cubetas.ts gained the valor and aceptado parts; check.mjs updated to expect them and passes; mutation run caught 59 of 100	holds
+2026-12-09T20:13:38Z	estado-valido	sync	714bdaa	81c766dedcebf8d5	cubetas.ts gained the valor and aceptado parts; check.mjs updated to expect them and passes; mutation run caught 59 of 100	holds
+2026-12-09T20:13:38Z	arreglos	sync	714bdaa	81c766dedcebf8d5	cubetas.ts gained the valor and aceptado parts; check.mjs updated to expect them and passes; mutation run caught 59 of 100	holds
+2026-12-09T20:13:38Z	cuando-se-puede	sync	714bdaa	81c766dedcebf8d5	cubetas.ts gained the valor and aceptado parts; check.mjs updated to expect them and passes; mutation run caught 59 of 100	holds
+2026-12-09T20:13:38Z	despues-del-arreglo	sync	714bdaa	81c766dedcebf8d5	cubetas.ts gained the valor and aceptado parts; check.mjs updated to expect them and passes; mutation run caught 59 of 100	holds
+2026-12-09T20:13:39Z	todo-se-aclara	sync	714bdaa	81c766dedcebf8d5	cubetas.ts gained the valor and aceptado parts; check.mjs updated to expect them and passes; mutation run caught 59 of 100	holds
+2026-12-09T20:14:38Z	parecido	mutate	714bdaa	fed73f2ce36fbda4	killed 55, survived 45, invalid 0. 100 planted of 400 possible, seed 1. Report in verify/mutation/parecido.txt	killed 55 of 100
+2026-12-09T20:14:39Z	un-veredicto	run	714bdaa	81c766dedcebf8d5	exit 0, 3.5 s	holds
+2026-12-09T20:14:42Z	estado-valido	run	714bdaa	81c766dedcebf8d5	exit 0, 3.4 s	holds
+2026-12-09T20:14:46Z	arreglos	run	714bdaa	81c766dedcebf8d5	exit 0, 3.5 s	holds
+2026-12-09T20:14:49Z	cuando-se-puede	run	714bdaa	81c766dedcebf8d5	exit 0, 3.5 s	holds
+2026-12-09T20:14:53Z	despues-del-arreglo	run	714bdaa	81c766dedcebf8d5	exit 0, 3.4 s	holds
+2026-12-09T20:14:56Z	todo-se-aclara	run	714bdaa	81c766dedcebf8d5	exit 0, 3.5 s	holds
+2026-12-09T20:14:59Z	extracto-al-peso	run	714bdaa	a1acf74a58394fff	exit 0, 0.9 s	holds
+2026-12-09T20:15:00Z	parecido	run	714bdaa	fed73f2ce36fbda4	exit 0, 0.9 s	holds
+2026-12-09T20:16:45Z	un-veredicto	mutate	714bdaa	81c766dedcebf8d5	killed 59, survived 41, invalid 0. 100 planted of 1102 possible, seed 1. Report in verify/mutation/un-veredicto.txt	killed 59 of 100
+2026-12-09T20:27:04Z	un-veredicto	run	453bf7e	49a1c2569a3e06fa	exit 0, 13.9 s	holds
+2026-12-09T20:27:18Z	estado-valido	run	453bf7e	49a1c2569a3e06fa	exit 0, 13.8 s	holds
+2026-12-09T20:27:32Z	arreglos	run	453bf7e	49a1c2569a3e06fa	exit 0, 14.2 s	holds
+2026-12-09T20:27:46Z	cuando-se-puede	run	453bf7e	49a1c2569a3e06fa	exit 0, 14.1 s	holds
+2026-12-09T20:28:00Z	despues-del-arreglo	run	453bf7e	49a1c2569a3e06fa	exit 0, 14.3 s	holds
+2026-12-09T20:28:14Z	todo-se-aclara	run	453bf7e	49a1c2569a3e06fa	exit 0, 14.1 s	holds
+2026-12-09T20:28:28Z	extracto-al-peso	run	453bf7e	a1acf74a58394fff	exit 0, 0.9 s	holds
+2026-12-09T20:28:29Z	parecido	run	453bf7e	fed73f2ce36fbda4	exit 0, 0.9 s	holds
+2026-12-09T20:28:30Z	un-veredicto	sync	453bf7e	49a1c2569a3e06fa	matching now puts the merchant name first; the model gained an unrelated charge and an unrelated expense of the same value and checks the name rule	holds
+2026-12-09T20:28:30Z	estado-valido	sync	453bf7e	49a1c2569a3e06fa	matching now puts the merchant name first; the model gained an unrelated charge and an unrelated expense of the same value and checks the name rule	holds
+2026-12-09T20:28:30Z	arreglos	sync	453bf7e	49a1c2569a3e06fa	matching now puts the merchant name first; the model gained an unrelated charge and an unrelated expense of the same value and checks the name rule	holds
+2026-12-09T20:28:30Z	cuando-se-puede	sync	453bf7e	49a1c2569a3e06fa	matching now puts the merchant name first; the model gained an unrelated charge and an unrelated expense of the same value and checks the name rule	holds
+2026-12-09T20:28:30Z	despues-del-arreglo	sync	453bf7e	49a1c2569a3e06fa	matching now puts the merchant name first; the model gained an unrelated charge and an unrelated expense of the same value and checks the name rule	holds
+2026-12-09T20:28:30Z	todo-se-aclara	sync	453bf7e	49a1c2569a3e06fa	matching now puts the merchant name first; the model gained an unrelated charge and an unrelated expense of the same value and checks the name rule	holds
+2026-12-09T20:28:30Z	parecido	sync	453bf7e	fed73f2ce36fbda4	re-read after the matching change; covered files unchanged or only used differently	holds
+2026-12-09T20:28:31Z	extracto-al-peso	sync	453bf7e	a1acf74a58394fff	re-read after the matching change; covered files unchanged or only used differently	holds
+2026-12-09T20:33:27Z	un-veredicto	mutate	453bf7e	49a1c2569a3e06fa	killed 48 (6 by a timeout), survived 12, invalid 0. 60 planted of 1112 possible, seed 1. Report in verify/mutation/un-veredicto.txt	killed 48 of 60
+2026-12-09T20:51:27Z	un-veredicto	run	7eae388	5ab3d2ee14f8e9e3	exit 1, 13 s	broken
+2026-12-09T20:51:40Z	estado-valido	run	7eae388	5ab3d2ee14f8e9e3	exit 1, 13.2 s	broken
+2026-12-09T20:51:53Z	arreglos	run	7eae388	5ab3d2ee14f8e9e3	exit 1, 13.1 s	broken
+2026-12-09T20:52:06Z	cuando-se-puede	run	7eae388	5ab3d2ee14f8e9e3	exit 1, 13.1 s	broken
+2026-12-09T20:52:19Z	despues-del-arreglo	run	7eae388	5ab3d2ee14f8e9e3	exit 1, 13.2 s	broken
+2026-12-09T20:52:32Z	todo-se-aclara	run	7eae388	5ab3d2ee14f8e9e3	exit 1, 13.4 s	broken
+2026-12-09T20:52:46Z	extracto-al-peso	run	7eae388	a1acf74a58394fff	exit 0, 0.9 s	holds
+2026-12-09T20:52:47Z	parecido	run	7eae388	fed73f2ce36fbda4	exit 0, 0.9 s	holds
+2026-12-09T20:53:38Z	un-veredicto	run	e57ea50	5ab3d2ee14f8e9e3	exit 0, 14.2 s	holds
+2026-12-09T20:53:53Z	estado-valido	run	e57ea50	5ab3d2ee14f8e9e3	exit 0, 14.1 s	holds
+2026-12-09T20:54:07Z	arreglos	run	e57ea50	5ab3d2ee14f8e9e3	exit 0, 14.2 s	holds
+2026-12-09T20:54:21Z	cuando-se-puede	run	e57ea50	5ab3d2ee14f8e9e3	exit 0, 14.1 s	holds
+2026-12-09T20:54:35Z	despues-del-arreglo	run	e57ea50	5ab3d2ee14f8e9e3	exit 0, 14.3 s	holds
+2026-12-09T20:54:49Z	todo-se-aclara	run	e57ea50	5ab3d2ee14f8e9e3	exit 0, 14.1 s	holds
+2026-12-09T20:55:03Z	extracto-al-peso	run	e57ea50	a1acf74a58394fff	exit 0, 0.8 s	holds
+2026-12-09T20:55:04Z	parecido	run	e57ea50	fed73f2ce36fbda4	exit 0, 0.8 s	holds
+2026-12-09T20:55:11Z	un-veredicto	sync	e57ea50	5ab3d2ee14f8e9e3	un gasto rechazado solo vuelve a emparejar por nombre; una coincidencia sin nombre en otra tarjeta también se marca	holds
+2026-12-09T20:55:11Z	estado-valido	sync	e57ea50	5ab3d2ee14f8e9e3	un gasto rechazado solo vuelve a emparejar por nombre; una coincidencia sin nombre en otra tarjeta también se marca	holds
+2026-12-09T20:55:11Z	arreglos	sync	e57ea50	5ab3d2ee14f8e9e3	un gasto rechazado solo vuelve a emparejar por nombre; una coincidencia sin nombre en otra tarjeta también se marca	holds
+2026-12-09T20:55:11Z	cuando-se-puede	sync	e57ea50	5ab3d2ee14f8e9e3	un gasto rechazado solo vuelve a emparejar por nombre; una coincidencia sin nombre en otra tarjeta también se marca	holds
+2026-12-09T20:55:12Z	despues-del-arreglo	sync	e57ea50	5ab3d2ee14f8e9e3	un gasto rechazado solo vuelve a emparejar por nombre; una coincidencia sin nombre en otra tarjeta también se marca	holds
+2026-12-09T20:55:12Z	todo-se-aclara	sync	e57ea50	5ab3d2ee14f8e9e3	un gasto rechazado solo vuelve a emparejar por nombre; una coincidencia sin nombre en otra tarjeta también se marca	holds
+2026-12-09T21:12:53Z	un-veredicto	run	ec64cb4	a7eaf4a47bd4877a	exit 0, 16.2 s	holds
+2026-12-09T21:13:09Z	estado-valido	run	ec64cb4	a7eaf4a47bd4877a	exit 0, 15.5 s	holds
+2026-12-09T21:13:24Z	arreglos	run	ec64cb4	a7eaf4a47bd4877a	exit 0, 15.6 s	holds
+2026-12-09T21:13:40Z	cuando-se-puede	run	ec64cb4	a7eaf4a47bd4877a	exit 0, 15.6 s	holds
+2026-12-09T21:13:55Z	despues-del-arreglo	run	ec64cb4	a7eaf4a47bd4877a	exit 0, 15.6 s	holds
+2026-12-09T21:14:11Z	todo-se-aclara	run	ec64cb4	a7eaf4a47bd4877a	exit 0, 15.5 s	holds
+2026-12-09T21:14:26Z	extracto-al-peso	run	ec64cb4	98971b9f118582c2	exit 0, 0.9 s	holds
+2026-12-09T21:14:27Z	parecido	run	ec64cb4	7720d744a71adec4	exit 0, 0.9 s	holds
+2026-12-09T21:14:28Z	un-veredicto	sync	ec64cb4	a7eaf4a47bd4877a	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:14:28Z	estado-valido	sync	ec64cb4	a7eaf4a47bd4877a	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:14:29Z	arreglos	sync	ec64cb4	a7eaf4a47bd4877a	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:14:29Z	cuando-se-puede	sync	ec64cb4	a7eaf4a47bd4877a	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:14:29Z	despues-del-arreglo	sync	ec64cb4	a7eaf4a47bd4877a	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:14:29Z	todo-se-aclara	sync	ec64cb4	a7eaf4a47bd4877a	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:14:29Z	extracto-al-peso	sync	ec64cb4	98971b9f118582c2	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:14:29Z	parecido	sync	ec64cb4	7720d744a71adec4	un cobro sin gasto propone el gasto suelto del mismo valor; lo que el dueño dice de una pareja se guarda aparte	holds
+2026-12-09T21:25:38Z	waived-components-conciliacion-use-conteo-ts	waive	c1a0793		Screen animation, toast position and a tab label; seen in the final screenshots	waived
+2026-12-09T21:25:38Z	waived-components-ui-toaster-tsx	waive	c1a0793		Screen animation, toast position and a tab label; seen in the final screenshots	waived
+2026-12-09T21:25:38Z	waived-utils-tab-utils-ts	waive	c1a0793		Screen animation, toast position and a tab label; seen in the final screenshots	waived

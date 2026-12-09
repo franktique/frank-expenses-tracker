@@ -1,0 +1,167 @@
+$ npx jest lib/conciliacion
+mutate extracto-al-peso
+files lib/conciliacion/formato.ts, lib/conciliacion/lectores/comun.ts, lib/conciliacion/lectores/davivienda.ts, lib/conciliacion/lectores/falabella.ts, lib/conciliacion/lectores/index.ts, lib/conciliacion/lectores/nu.ts, lib/conciliacion/texto.ts
+planted 100 of 810 possible edits (sampled, seed 1, at most 100).
+killed    52. The check failed on a planted defect.
+survived  48. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     52 of 100 caught of the defects that ran, 52%.
+
+survivors. Each is a defect the check did not notice.
+  lib/conciliacion/formato.ts:9  number: 6 becomes 7
+  lib/conciliacion/formato.ts:68  throw: delete throw new Error(`"${texto}" no es una fecha`);
+  lib/conciliacion/formato.ts:79  number: 10 becomes 11
+  lib/conciliacion/formato.ts:87  number: 5 becomes 6
+  lib/conciliacion/formato.ts:92  number: 1 becomes 0
+  lib/conciliacion/formato.ts:107  word: 'ene' becomes '-'
+  lib/conciliacion/formato.ts:108  word: 'feb' becomes 'es-CO'
+  lib/conciliacion/formato.ts:111  word: 'may' becomes 'currency'
+  lib/conciliacion/formato.ts:112  word: 'jun' becomes '0'
+  lib/conciliacion/formato.ts:112  word: 'jun' becomes 'es-CO'
+  lib/conciliacion/formato.ts:112  word: 'jun' becomes 'COP'
+  lib/conciliacion/formato.ts:112  word: 'jun' becomes 'ene'
+  lib/conciliacion/formato.ts:113  word: 'jul' becomes 'ene'
+  lib/conciliacion/formato.ts:114  word: 'ago' becomes 'ene'
+  lib/conciliacion/formato.ts:115  word: 'sep' becomes 'es-CO'
+  lib/conciliacion/formato.ts:115  word: 'sep' becomes 'currency'
+  lib/conciliacion/formato.ts:115  word: 'sep' becomes 'COP'
+  lib/conciliacion/formato.ts:118  word: 'dic' becomes 'es-CO'
+  lib/conciliacion/lectores/comun.ts:37  logic: || becomes &&
+  lib/conciliacion/lectores/davivienda.ts:14  word: 'key' becomes 'mora'
+  lib/conciliacion/lectores/davivienda.ts:56  logic: && becomes ||
+  lib/conciliacion/lectores/davivienda.ts:80  word: 'otro' becomes 'mora'
+  lib/conciliacion/lectores/davivienda.ts:122  number: 320 becomes 321
+  lib/conciliacion/lectores/davivienda.ts:129  number: 0 becomes 1
+  lib/conciliacion/lectores/falabella.ts:19  word: 'key' becomes 'seguro'
+  lib/conciliacion/lectores/falabella.ts:19  word: 'key' becomes 'cargo'
+  lib/conciliacion/lectores/falabella.ts:25  operand: delete !f ||
+  lib/conciliacion/lectores/falabella.ts:25  operand: delete || !d
+  lib/conciliacion/lectores/falabella.ts:25  logic: || becomes &&
+  lib/conciliacion/lectores/falabella.ts:38  condition: !montos.length becomes false
+  lib/conciliacion/lectores/falabella.ts:58  throw: delete throw new LecturaError(`No entendí el renglón "${r.texto}"`);
+  lib/conciliacion/lectores/falabella.ts:96  logic: && becomes ||
+  lib/conciliacion/lectores/falabella.ts:105  number: 1 becomes 0
+  lib/conciliacion/lectores/falabella.ts:110  word: 'ahorros' becomes 'seguro'
+  lib/conciliacion/lectores/falabella.ts:110  word: 'ahorros' becomes 'otro'
+  lib/conciliacion/lectores/falabella.ts:177  word: 'tipo' becomes 'cargo'
+  lib/conciliacion/lectores/falabella.ts:180  word: 'saldo_mora' becomes 'key'
+  lib/conciliacion/lectores/falabella.ts:180  word: 'saldo_mora' becomes 'cargo'
+  lib/conciliacion/lectores/falabella.ts:180  word: 'mora' becomes 'key'
+  lib/conciliacion/lectores/falabella.ts:215  number: 1 becomes 0
+  lib/conciliacion/lectores/index.ts:11  number: 80 becomes 81
+  lib/conciliacion/lectores/nu.ts:37  word: 'key' becomes 'avance'
+  lib/conciliacion/lectores/nu.ts:63  condition: !anio becomes false
+  lib/conciliacion/lectores/nu.ts:63  throw: throw new LecturaError(`Falta el año de "${r.texto}"`); becomes return inicio;
+  lib/conciliacion/lectores/nu.ts:97  number: 0 becomes 1
+  lib/conciliacion/lectores/nu.ts:139  compare: > becomes >=
+  lib/conciliacion/lectores/nu.ts:146  throw: delete throw new LecturaError(`"${etiqueta}" no tiene valor`);
+  lib/conciliacion/lectores/nu.ts:181  word: 'nu' becomes 'avance'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  lib/conciliacion/formato.ts:9  number: 6 becomes 7
+  killed    lib/conciliacion/formato.ts:50  number: 2 becomes 3. exit 1
+  killed    lib/conciliacion/formato.ts:54  condition: f.getUTCMonth() !== mes - 1 || f.getUTCDate() !== dia becomes true. exit 1
+  killed    lib/conciliacion/formato.ts:54  condition: f.getUTCMonth() !== mes - 1 || f.getUTCDate() !== dia becomes false. exit 1
+  killed    lib/conciliacion/formato.ts:54  arithmetic: - becomes +. exit 1
+  killed    lib/conciliacion/formato.ts:63  number: 3 becomes 4. exit 1
+  killed    lib/conciliacion/formato.ts:68  condition: !m || !mes becomes true. exit 1
+  survived  lib/conciliacion/formato.ts:68  throw: delete throw new Error(`"${texto}" no es una fecha`);
+  survived  lib/conciliacion/formato.ts:79  number: 10 becomes 11
+  survived  lib/conciliacion/formato.ts:87  number: 5 becomes 6
+  killed    lib/conciliacion/formato.ts:87  arithmetic: - becomes +. exit 1
+  killed    lib/conciliacion/formato.ts:87  number: 0 becomes 1. exit 1
+  killed    lib/conciliacion/formato.ts:91  number: 0 becomes 1. exit 1
+  survived  lib/conciliacion/formato.ts:92  number: 1 becomes 0
+  survived  lib/conciliacion/formato.ts:107  word: 'ene' becomes '-'
+  survived  lib/conciliacion/formato.ts:108  word: 'feb' becomes 'es-CO'
+  survived  lib/conciliacion/formato.ts:111  word: 'may' becomes 'currency'
+  survived  lib/conciliacion/formato.ts:112  word: 'jun' becomes '0'
+  survived  lib/conciliacion/formato.ts:112  word: 'jun' becomes 'es-CO'
+  survived  lib/conciliacion/formato.ts:112  word: 'jun' becomes 'COP'
+  survived  lib/conciliacion/formato.ts:112  word: 'jun' becomes 'ene'
+  survived  lib/conciliacion/formato.ts:113  word: 'jul' becomes 'ene'
+  survived  lib/conciliacion/formato.ts:114  word: 'ago' becomes 'ene'
+  survived  lib/conciliacion/formato.ts:115  word: 'sep' becomes 'es-CO'
+  survived  lib/conciliacion/formato.ts:115  word: 'sep' becomes 'currency'
+  survived  lib/conciliacion/formato.ts:115  word: 'sep' becomes 'COP'
+  survived  lib/conciliacion/formato.ts:118  word: 'dic' becomes 'es-CO'
+  survived  lib/conciliacion/lectores/comun.ts:37  logic: || becomes &&
+  survived  lib/conciliacion/lectores/davivienda.ts:14  word: 'key' becomes 'mora'
+  killed    lib/conciliacion/lectores/davivienda.ts:14  compare: > becomes >=. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:47  word: 'cargo' becomes 'interes_mora'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:48  word: 'interes_mora' becomes 'pago'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:55  logic: || becomes &&. exit 1
+  survived  lib/conciliacion/lectores/davivienda.ts:56  logic: && becomes ||
+  killed    lib/conciliacion/lectores/davivienda.ts:61  number: 0 becomes 1. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:68  word: 'compra' becomes 'mora'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:68  word: 'compra' becomes 'pago'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:74  condition: o becomes false. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:77  word: 'seguro' becomes 'interes_mora'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:77  word: 'seguro' becomes 'interes'. exit 1
+  survived  lib/conciliacion/lectores/davivienda.ts:80  word: 'otro' becomes 'mora'
+  survived  lib/conciliacion/lectores/davivienda.ts:122  number: 320 becomes 321
+  survived  lib/conciliacion/lectores/davivienda.ts:129  number: 0 becomes 1
+  killed    lib/conciliacion/lectores/davivienda.ts:152  number: 1 becomes 0. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:158  word: 'mora' becomes 'pago'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:159  word: 'saldo_mora' becomes 'cargo'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:174  word: 'compra' becomes 'mora'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:177  word: 'mora' becomes 'key'. exit 1
+  killed    lib/conciliacion/lectores/davivienda.ts:177  word: 'mora' becomes 'cargo'. exit 1
+  survived  lib/conciliacion/lectores/falabella.ts:19  word: 'key' becomes 'seguro'
+  survived  lib/conciliacion/lectores/falabella.ts:19  word: 'key' becomes 'cargo'
+  survived  lib/conciliacion/lectores/falabella.ts:25  operand: delete !f ||
+  survived  lib/conciliacion/lectores/falabella.ts:25  operand: delete || !d
+  survived  lib/conciliacion/lectores/falabella.ts:25  logic: || becomes &&
+  killed    lib/conciliacion/lectores/falabella.ts:38  condition: !montos.length becomes true. exit 1
+  survived  lib/conciliacion/lectores/falabella.ts:38  condition: !montos.length becomes false
+  killed    lib/conciliacion/lectores/falabella.ts:44  condition: primero < 0 becomes false. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:45  number: 0 becomes 1. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:52  word: 'cuota_manejo' becomes 'key'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:52  word: 'cuota_manejo' becomes 'pago'. exit 1
+  survived  lib/conciliacion/lectores/falabella.ts:58  throw: delete throw new LecturaError(`No entendí el renglón "${r.texto}"`);
+  killed    lib/conciliacion/lectores/falabella.ts:63  word: 'avance' becomes 'pago'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:63  word: 'avance' becomes 'seguro'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:65  number: 1 becomes 0. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:79  logic: && becomes ||. exit 1
+  survived  lib/conciliacion/lectores/falabella.ts:96  logic: && becomes ||
+  survived  lib/conciliacion/lectores/falabella.ts:105  number: 1 becomes 0
+  survived  lib/conciliacion/lectores/falabella.ts:110  word: 'ahorros' becomes 'seguro'
+  survived  lib/conciliacion/lectores/falabella.ts:110  word: 'ahorros' becomes 'otro'
+  killed    lib/conciliacion/lectores/falabella.ts:174  number: 0 becomes 1. exit 1
+  survived  lib/conciliacion/lectores/falabella.ts:177  word: 'tipo' becomes 'cargo'
+  killed    lib/conciliacion/lectores/falabella.ts:178  word: 'interes' becomes 'seguro'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:178  word: 'cargo' becomes 'pago'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:178  word: 'cargo' becomes 'seguro'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:178  word: 'cargo' becomes 'avance'. exit 1
+  survived  lib/conciliacion/lectores/falabella.ts:180  word: 'saldo_mora' becomes 'key'
+  survived  lib/conciliacion/lectores/falabella.ts:180  word: 'saldo_mora' becomes 'cargo'
+  survived  lib/conciliacion/lectores/falabella.ts:180  word: 'mora' becomes 'key'
+  killed    lib/conciliacion/lectores/falabella.ts:196  number: 0 becomes 1. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:206  word: 'seguro' becomes 'pago'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:206  word: 'seguro' becomes 'otro'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:209  word: 'falabella' becomes 'otro'. exit 1
+  killed    lib/conciliacion/lectores/falabella.ts:209  word: 'falabella' becomes 'cargo'. exit 1
+  survived  lib/conciliacion/lectores/falabella.ts:215  number: 1 becomes 0
+  survived  lib/conciliacion/lectores/index.ts:11  number: 80 becomes 81
+  killed    lib/conciliacion/lectores/index.ts:17  condition: !lector becomes true. exit 1
+  killed    lib/conciliacion/lectores/index.ts:18  throw: delete throw new LecturaError( 'No reconozco este extracto. Por ahora leo tarjetas de Nu, Banco.... exit 1
+  survived  lib/conciliacion/lectores/nu.ts:37  word: 'key' becomes 'avance'
+  survived  lib/conciliacion/lectores/nu.ts:63  condition: !anio becomes false
+  survived  lib/conciliacion/lectores/nu.ts:63  throw: throw new LecturaError(`Falta el año de "${r.texto}"`); becomes return inicio;
+  survived  lib/conciliacion/lectores/nu.ts:97  number: 0 becomes 1
+  killed    lib/conciliacion/lectores/nu.ts:109  number: 1 becomes 0. exit 1
+  survived  lib/conciliacion/lectores/nu.ts:139  compare: > becomes >=
+  killed    lib/conciliacion/lectores/nu.ts:141  condition: !rotulo becomes true. exit 1
+  survived  lib/conciliacion/lectores/nu.ts:146  throw: delete throw new LecturaError(`"${etiqueta}" no tiene valor`);
+  killed    lib/conciliacion/lectores/nu.ts:153  number: 0 becomes 1. exit 1
+  killed    lib/conciliacion/lectores/nu.ts:161  number: 1 becomes 0. exit 1
+  killed    lib/conciliacion/lectores/nu.ts:175  word: 'Intereses' becomes 'key'. exit 1
+  survived  lib/conciliacion/lectores/nu.ts:181  word: 'nu' becomes 'avance'
+  killed    lib/conciliacion/texto.ts:24  condition: ultimo && Math.abs(ultimo.y - celda.y) <= TOLERANCIA_Y becomes false. exit 1

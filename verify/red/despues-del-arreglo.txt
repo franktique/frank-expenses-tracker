@@ -1,0 +1,54 @@
+# made by 100x verify mutate
+# command: npx tsx verify/check.mjs && npx jest lib/conciliacion
+# defect: components/conciliacion/cubetas.ts:81 word: 'aceptado' becomes 'cuadra'
+# exit: 1
+# digest: 74adb7a0ef5ac711
+FAIL  despues-del-arreglo. a planted defect made the check fail at components/conciliacion/cubetas.ts:81: word: 'aceptado' becomes 'cuadra' (exit 1)
+Model conciliación de dos extractos, seis líneas y hasta ocho gastos. 2592 states, 13384 transitions, deepest path 9.
+Exhaustive. Every reachable state was visited, so a pass is a proof for this model and these bounds.
+  assumes dos tarjetas, dos cobros iguales el mismo día, uno en otra tarjeta y uno con otro valor; los montos grandes se prueban aparte con Jest y los PDF reales
+  assumes un solo dueño toca la pantalla a la vez, y la base guarda lo que se le pide
+  assumes el dueño termina por atender cada cosa que la pantalla le muestra (justicia fuerte)
+pass  inv:cada-linea-un-veredicto. 2592 states checked, exhaustive
+pass  inv:un-gasto-no-respalda-de-mas. 2592 states checked, exhaustive
+pass  inv:la-plata-suma. 2592 states checked, exhaustive
+pass  inv:el-veredicto-dice-la-verdad. 2592 states checked, exhaustive
+pass  inv:ningun-gasto-bueno-queda-suelto. 2592 states checked, exhaustive
+pass  inv:el-gasto-que-sobra-se-dice. 2592 states checked, exhaustive
+pass  inv:todo-se-ve-una-vez. 2592 states checked, exhaustive
+FAIL  inv:cada-cosa-en-su-lista. un cobro salió en la lista o el color que no es (and 1655 more). Steps: decidir(["e1#A","correcto"]).
+pass  inv:el-repetido-se-nombra. 2592 states checked, exhaustive
+pass  inv:el-orden-no-importa. 2592 states checked, exhaustive
+pass  inv:doble-cobro-se-avisa. 2592 states checked, exhaustive
+pass  guard:mover. 15552 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:mover. 600 transitions checked, exhaustive
+pass  pinned:mover. gastos pinned. Each was asked against up to 8 other values, a sample and not a proof, and the model holds more values of gastos than the 8 it was asked with
+pass  values:mover. tried ["e1#A","e1#B","e1#F","e1#M","e1#P","e2#D"]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:corregir. 15552 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:corregir. 648 transitions checked, exhaustive
+pass  pinned:corregir. gastos pinned. Each was asked against up to 8 other values, a sample and not a proof, and the model holds more values of gastos than the 8 it was asked with
+pass  values:corregir. tried ["e1#A","e1#B","e1#F","e1#M","e1#P","e2#D"]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:registrar. 15552 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:registrar. 120 transitions checked, exhaustive
+pass  pinned:registrar. gastos pinned. Each was asked against up to 8 other values, a sample and not a proof, and the model holds more values of gastos than the 8 it was asked with
+pass  values:registrar. tried ["e1#A","e1#B","e1#F","e1#M","e1#P","e2#D"]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:decidir. 20736 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:decidir. 4464 transitions checked, exhaustive
+pass  pinned:decidir. dec pinned on 2000 of 4464 transitions. Each was asked against up to 8 other values, a sample and not a proof, and the model holds more values of dec than the 8 it was asked with
+pass  values:decidir. tried [["e1#A","correcto"],["e1#A","reclamar"],["e1#B","correcto"],["e1#B","reclamar"],["e2#D","correcto"],["e2#D","reclamar"],["e1#M","correcto"],["e1#M.... They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:deshacer. 10368 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:deshacer. 4560 transitions checked, exhaustive
+pass  pinned:deshacer. dec pinned on 2000 of 4560 transitions. Each was asked against up to 8 other values, a sample and not a proof, and the model holds more values of dec than the 8 it was asked with
+pass  values:deshacer. tried ["e1#A","e1#B","e2#D","e1#M"]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:quitarSobrante. 20736 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:quitarSobrante. 2616 transitions checked, exhaustive
+pass  pinned:quitarSobrante. gastos pinned on 2000 of 2616 transitions. Each was asked against up to 8 other values, a sample and not a proof, and the model holds more values of gastos than the 8 it was asked with
+pass  values:quitarSobrante. tried ["gA","gR","gX","gE","gJ","nA","nB","nD"]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:anotar. 10368 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:anotar. 376 transitions checked, exhaustive
+pass  pinned:anotar. gastos pinned. Each was asked against up to 8 other values, a sample and not a proof, and the model holds more values of gastos than the 8 it was asked with
+pass  values:anotar. tried ["repetido","ajeno","efectivo","juntos"]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  pure. no apply changed its input
+pass  deadlock. every state has a step or is a stopping point, exhaustive
+pass  coverage. every step was possible somewhere, 7 of 7
+pass  live:todo-se-puede-aclarar. holds from 2352 states under strong fairness, exhaustive

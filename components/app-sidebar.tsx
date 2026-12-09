@@ -24,6 +24,7 @@ import {
   HandCoins,
   ChevronRight,
   CopyCheck,
+  FileCheck,
   PanelLeftClose,
   PanelLeft,
 } from 'lucide-react';
@@ -257,6 +258,18 @@ export function AppSidebar() {
               <Link href="/duplicados">
                 <CopyCheck className="h-4 w-4" />
                 <span>Posibles duplicados</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={isActive('/conciliacion')}
+              tooltip="Conciliar extractos"
+            >
+              <Link href="/conciliacion">
+                <FileCheck className="h-4 w-4" />
+                <span>Conciliar extractos</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

@@ -87,6 +87,13 @@ export const routeConfig: Record<string, RouteConfig> = {
     isClosable: true,
     requiresAuth: true,
   },
+  '/conciliacion': {
+    path: '/conciliacion',
+    title: 'Conciliar extractos',
+    icon: CreditCard,
+    isClosable: true,
+    requiresAuth: true,
+  },
   '/simular': {
     path: '/simular',
     title: 'Simular',

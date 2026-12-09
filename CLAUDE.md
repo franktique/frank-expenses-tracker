@@ -33,6 +33,8 @@ pnpm test -- -t "calculates subtotals"
 
 Login is password-only. When driving the app with a browser tool locally, the password is `123`.
 
+Every `/api/*` route requires a session (`middleware.ts`, `lib/session.ts`); only login, logout and `/api/mcp` are public. With `curl`, log in first and send the cookie, see `docs/fix-protect-routes.md`.
+
 ## Architecture
 
 Next.js 15 App Router + React 18, Neon serverless PostgreSQL, Radix UI + Tailwind (shadcn-style `components/ui/`), Recharts, Zod, Jest + React Testing Library. UI copy is in **Spanish**; code identifiers are English.
@@ -73,7 +75,7 @@ ThemeProvider → AuthProvider → ActivePeriodErrorBoundary → BudgetProvider
 ```
 
 - **`BudgetProvider`** (`context/budget-context.tsx`, ~1400 lines) is the app's data layer: categories, periods, budgets, incomes, expenses, credit cards, settings, plus every CRUD mutation. Most views consume `useBudget()` rather than fetching directly.
-- **`AuthProvider`** (`lib/auth-context.tsx`) holds password auth (flag in `localStorage`) *and* active-period loading, which has circuit-breaker and adaptive-retry variants in `lib/active-period-service.ts` with a `sessionStorage` cache in `lib/active-period-storage.ts`.
+- **`AuthProvider`** (`lib/auth-context.tsx`) holds password auth (the `localStorage` flag is only a UI hint, the session cookie is what protects data) *and* active-period loading, which has circuit-breaker and adaptive-retry variants in `lib/active-period-service.ts` with a `sessionStorage` cache in `lib/active-period-storage.ts`.
 - **`AssistantProvider`** must stay at the **root layout**, not inside `ConditionalLayout` — `/asistente` needs it to SSR. Moving it back produces `useAssistant debe usarse dentro de AssistantProvider`.
 - **`ConditionalLayout`** gates the app: hides chrome on `/login`, strips sidebar/tabs when `?_layout=panel`, and shows the initial loading screen. It uses a `hasLoadedOnce` ref latch so that page-level `refreshData()` calls on mount can't re-trigger the loading gate — that latch exists to prevent an infinite render loop; don't remove it.
 - **`TabProvider`** + `SimpleTabLayout` implement an in-app browser-like tab bar with split-view panels (`hooks/use-split-view.ts`). Navigation is tab-scoped, so a route can be mounted more than once.

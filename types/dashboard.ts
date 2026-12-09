@@ -42,6 +42,8 @@ export interface DashboardData {
   budgetSummary: BudgetSummaryItem[];
   /** Gastos del período activo creados desde el móvil que aún no fueron auditados. */
   unverified_expenses_count: number;
+  /** Ids de categorías marcadas como pago completado en el periodo activo. */
+  completedCategoryIds: string[];
 }
 
 /**
@@ -109,14 +111,16 @@ export function calculateBudgetTotals(
  */
 export function calculateCashObligationBalance(
   totalIncome: number,
-  budgetSummary: BudgetSummaryItem[]
+  budgetSummary: BudgetSummaryItem[],
+  completedCategoryIds?: ReadonlySet<string>
 ): { obligations: number; balance: number } {
   const obligations = budgetSummary.reduce(
     (sum, item) =>
       sum +
-      (item.cash_debit_budget > 0
-        ? item.cash_debit_budget
-        : item.cash_amount + item.debit_amount),
+      (completedCategoryIds?.has(item.category_id) ||
+      !(item.cash_debit_budget > 0)
+        ? item.cash_amount + item.debit_amount
+        : item.cash_debit_budget),
     0
   );
   return { obligations, balance: totalIncome - obligations };

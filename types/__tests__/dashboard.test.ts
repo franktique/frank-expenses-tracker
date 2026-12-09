@@ -32,6 +32,7 @@ describe('Dashboard Types', () => {
     totalExpenses: 500,
     budgetSummary: [mockBudgetSummaryItem],
     unverified_expenses_count: 0,
+    completedCategoryIds: [],
   };
 
   test('BudgetSummaryItem type should have all required fields', () => {

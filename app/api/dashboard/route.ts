@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
         totalExpenses: 0,
         budgetSummary: [],
         unverified_expenses_count: 0,
+        completedCategoryIds: [],
         fundFilter: fundId,
       });
     }
@@ -167,6 +168,26 @@ export async function GET(request: NextRequest) {
         AND (pending IS NULL OR pending = false)
     `;
 
+    // Marks live in a separate table that may not be migrated yet.
+    let completedCategoryIds: string[] = [];
+    try {
+      const completions = await sql`
+        SELECT category_id FROM category_payment_completions
+        WHERE period_id = ${activePeriod.id}
+      `;
+      completedCategoryIds = completions.map(
+        (row: any) => row.category_id as string
+      );
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === '42P01') {
+        console.warn(
+          'category_payment_completions no existe; ejecuta POST /api/migrate-payment-completions'
+        );
+      } else {
+        throw error;
+      }
+    }
+
     // Log values for debugging
     console.log('API Dashboard Data:', {
       activePeriodId: activePeriod.id,
@@ -191,6 +212,7 @@ export async function GET(request: NextRequest) {
       totalIncome,
       totalExpenses,
       unverified_expenses_count: unverifiedExpensesCount,
+      completedCategoryIds,
       budgetSummary: budgetSummary.map(
         (item: any): BudgetSummaryItem => ({
           category_id: item.category_id,

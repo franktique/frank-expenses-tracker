@@ -83,15 +83,14 @@ La marca de pago completado aplica sólo al periodo en que se hizo. Al pasar a u
 
 - **Categoría sin presupuesto efectivo/débito**: el KPI ya usa lo realmente gastado; marcarla sólo cambia el color a verde, sin variación en el KPI.
 - **Categoría marcada con pagos mayores al presupuesto (sobregasto)**: el KPI usa el total pagado (mayor que el presupuesto), reflejando la salida real de efectivo.
-- **Categoría marcada sin ningún pago en efectivo/débito**: el KPI usa 0 para esa categoría (el usuario declara que no habrá pagos); se muestra en verde.
+- **Categoría marcada sin ningún pago en efectivo/débito**: el KPI usa 0 para esa categoría (el usuario declara que no habrá pagos); se muestra en verde. Debe cubrirse con una prueba.
 - **Categoría presupuestada sólo con tarjeta de crédito**: su presupuesto efectivo/débito es 0, así que el KPI ya usa lo gastado; marcarla sólo afecta el color.
 - **Categorías excluidas por el filtro del Dashboard**: el KPI "Disponible Efectivo" ignora filtros; la marca de una categoría excluida sigue afectando el KPI aunque la fila no se vea.
 - **Gastos pendientes**: el monto pagado usado para una categoría marcada es el mismo monto efectivo + débito que el KPI ya usa para categorías sin presupuesto (incluye pendientes).
 - **Categoría marcada con gastos pendientes o sobregasto**: se muestra en verde (la marca tiene prioridad sobre morado/rojo/amarillo); si tiene pendientes, aparece además un indicador secundario con tooltip en español.
-- **Categoría con presupuesto marcada sin gastos**: aporta 0 a las Obligaciones (debe cubrirse con una prueba).
 - **Intento de marcar en un periodo que no es el activo** (p. ej. petición con un periodo obsoleto): el servidor lo rechaza, el checkbox se revierte y se muestra un error en español.
 - **Eliminación de categoría o periodo**: sus marcas se eliminan con ellos.
-- **Fallo al guardar la marca**: el checkbox vuelve a su estado anterior, el KPI no cambia y se muestra un mensaje de error en español.
+- **Fallo al guardar la marca**: el checkbox vuelve al último estado confirmado por el servidor (en un clic aislado, su estado anterior), el KPI se recalcula con ese estado y se muestra un mensaje de error en español.
 - **Filtro "sólo categorías sin pagos" activo**: las categorías marcadas se ocultan aunque no tengan gastos; al desmarcarlas vuelven a aparecer si siguen sin gastos.
 - **Dashboard abierto en dos pestañas o paneles**: una marca hecha en una instancia no se propaga en vivo a la otra; aparece al recargar. Si la instancia desactualizada envía otro cambio, prevalece el último guardado.
 - **Clics repetidos rápidos**: gana la última acción del usuario; las respuestas tardías de peticiones anteriores de la misma categoría se ignoran y no revierten el estado mostrado.
@@ -112,7 +111,7 @@ La marca de pago completado aplica sólo al periodo en que se hizo. Al pasar a u
 - **FR-009**: La marca MUST aplicar sólo al periodo en que se hizo; otros periodos no se ven afectados.
 - **FR-009a**: Sólo se MUST permitir marcar o desmarcar en el periodo activo. El servidor MUST rechazar los cambios sobre cualquier otro periodo. Las marcas de periodos no activos se conservan sin cambios.
 - **FR-010**: Entre los valores numéricos, la marca MUST afectar únicamente el KPI "Disponible Efectivo"; los demás KPIs, columnas y totales del Dashboard (saldo, restantes, totales por método de pago) MUST permanecer sin cambios. Sus otros efectos son sólo visuales y de filtrado (FR-007, FR-007a, FR-011b).
-- **FR-011**: El guardado MUST ser optimista: checkbox, color y KPI cambian al instante. Si guardar falla, el sistema MUST revertir el checkbox a su estado previo y mostrar un mensaje de error en español.
+- **FR-011**: El guardado MUST ser optimista: checkbox, color y KPI cambian al instante. Si guardar falla, el sistema MUST revertir el checkbox al último estado confirmado por el servidor (en un clic aislado, su estado previo) y mostrar un mensaje de error en español.
 - **FR-011a**: Cada petición MUST enviar el estado deseado (marcada/no marcada), no un "alternar", para que repetirla dé el mismo resultado. Ante clics rápidos, MUST prevalecer la última acción del usuario y se MUST ignorar las respuestas tardías de peticiones anteriores de la misma categoría.
 - **FR-011b**: El filtro del Dashboard "sólo categorías sin pagos" MUST excluir las categorías marcadas, además de las que tienen gastos.
 - **FR-011c**: La línea "Obligaciones" del KPI MUST mostrar el valor ya ajustado por las marcas, y el tooltip de la tarjeta "Disponible Efectivo" MUST explicar en español que las categorías marcadas como pago completado usan lo realmente pagado (efectivo + débito) en lugar de su presupuesto.

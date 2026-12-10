@@ -25,6 +25,7 @@ const PANEL_ROUTES: PanelRoute[] = [
   { path: '/ingresos', label: 'Ingresos' },
   { path: '/gastos', label: 'Gastos' },
   { path: '/tarjetas-credito', label: 'Tarjetas de Crédito' },
+  { path: '/conciliacion', label: 'Conciliar extractos' },
   { path: '/agrupadores', label: 'Agrupadores' },
   { path: '/simular', label: 'Simulación Presupuesto' },
   { path: '/simular-prestamos', label: 'Simulador de Préstamos' },

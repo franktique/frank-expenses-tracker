@@ -126,4 +126,17 @@ Config lives in `.env.local` (`ANTHROPIC_API_KEY`, plus optional `ANTHROPIC_BASE
 - Path alias `@/*` maps to the repo root, in both `tsconfig.json` and Jest's `moduleNameMapper`.
 - Prettier: single quotes, semicolons, 80 columns, es5 trailing commas, `prettier-plugin-tailwindcss` for class sorting. It's an **ESLint error**, so `pnpm lint` fails on unformatted code.
 - Tests live in `__tests__/` directories next to the code (`lib/`, `components/`, `hooks/`, `types/`, and several `app/api/*/`). Coverage is collected from `lib/`, `components/`, `context/`. Files matching `lib/__tests__/verify-*.js` and `integration-test-*.js` are excluded from the run — they are manual scripts, not Jest tests.
+- **Identifiers are always English, even when the request is written in Spanish**: file and directory names, functions, types, table and column names, enum values, API routes and JSON keys. Only user-facing copy is Spanish (so `lib/card-statements/matching.ts`, not `lib/conciliacion/conciliar.ts`).
 - Design docs for individual features are written to `docs/` (60+ `feat-*.md` / `fix-*.md` files). Check there before reverse-engineering a feature's intent.
+
+## Definition of done
+
+A feature is not finished until all of these hold. Check them before proposing a commit.
+
+- **Tests run under `pnpm test`.** Every new `app/api/**/route.ts` has a test with `sql` mocked, and so does every new module that contains SQL; pure logic in `lib/` has unit tests. Manual scripts, model checkers, mutation runs and their captured output are not a substitute and are not committed.
+- **Clean on the files you touched.** `pnpm lint` and `npx tsc --noEmit` report nothing new in changed files (the repo has pre-existing failures elsewhere; don't fix those in passing, don't add to them).
+- **Stay inside the feature.** Don't change shared files (`lib/db.ts`, `components/ui/*`, `context/budget-context.tsx`, layout and providers) unless the feature cannot work without it. Any such change is listed, with its reason, in the final summary.
+- **No new dependencies or `package.json` scripts without asking first**, including dev dependencies.
+- **Nothing dev-only ships.** No local database emulators, hand-copied schemas, scenario seeders, verification logs or tooling boilerplate in the commit, and no environment hooks in production modules.
+- **Review the diff before committing.** Run `git diff --stat` against the base, and report every file outside the feature's own directories and every file that is not product code or its tests.
+- **Branch from current `main`** and prefer several small commits over one large one, so drift and scope creep show up early.

@@ -29,7 +29,7 @@ export function Toaster() {
           </Toast>
         );
       })}
-      <ToastViewport className="left-0 sm:left-auto" />
+      <ToastViewport />
     </ToastProvider>
   );
 }

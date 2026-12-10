@@ -1,10 +1,10 @@
-import { ConciliacionView } from '@/components/conciliacion/conciliacion-view';
+import { CardStatementsView } from '@/components/card-statements/card-statements-view';
 import { ProtectedRoute } from '@/components/protected-route';
 
-export default function ConciliacionPage() {
+export default function CardStatementsPage() {
   return (
     <ProtectedRoute>
-      <ConciliacionView />
+      <CardStatementsView />
     </ProtectedRoute>
   );
 }

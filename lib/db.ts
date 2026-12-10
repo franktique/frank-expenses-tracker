@@ -1,10 +1,5 @@
 import { neon, neonConfig } from '@neondatabase/serverless';
 
-// Base local de desarrollo (scripts/conciliacion/dev-local.ts).
-if (process.env.NEON_LOCAL_ENDPOINT) {
-  neonConfig.fetchEndpoint = process.env.NEON_LOCAL_ENDPOINT;
-}
-
 // Configure neon with more resilient settings
 neonConfig.fetchConnectionCache = true;
 

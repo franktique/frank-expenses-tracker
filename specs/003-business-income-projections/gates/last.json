@@ -1,0 +1,15 @@
+{
+  "run": 1,
+  "scope": "full",
+  "commit": "091a166",
+  "status": "red",
+  "parts": [
+    {"name": "lint", "exit": 1, "seconds": 8, "note": "next lint y prettier --check fallan en archivos preexistentes fuera de la feature (ninguno de la feature; 179 archivos prettier, 0 de la feature). Main tiene 89 archivos con fallos de prettier."},
+    {"name": "types", "exit": 1, "seconds": 1, "note": "tsc: 92 errores, idénticos fila por fila a tsc-baseline.txt; 0 nuevos."},
+    {"name": "unit", "exit": 1, "seconds": 83, "note": "30 suites fallan (199 pruebas), las mismas 30 suites y 199 pruebas fallan en main; ninguna suite de la feature. Todas las suites de la feature pasan."},
+    {"name": "integration", "exit": 1, "seconds": 2, "note": "rutas business-projections y migrate: 5/5 suites, 52/52 pruebas, exit 0. Persistencia (jest -c jest.integration.config.js): bloqueada, falta TEST_DATABASE_URL; no se saltó."},
+    {"name": "build", "exit": 0, "seconds": 19, "note": ""},
+    {"name": "e2e", "exit": 254, "seconds": 1, "note": "partial: no pudo correr en esta máquina; playwright no está instalado (ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL: Command \"playwright\" not found) y tests/e2e no existe; bloqueada por aprobación de @playwright/test."}
+  ],
+  "flaky": []
+}

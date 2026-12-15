@@ -1,15 +1,15 @@
 {
-  "run": 1,
-  "scope": "full",
-  "commit": "091a166",
+  "run": 2,
+  "scope": "short",
+  "commit": "6111c2b",
   "status": "red",
   "parts": [
-    {"name": "lint", "exit": 1, "seconds": 8, "note": "next lint y prettier --check fallan en archivos preexistentes fuera de la feature (ninguno de la feature; 179 archivos prettier, 0 de la feature). Main tiene 89 archivos con fallos de prettier."},
-    {"name": "types", "exit": 1, "seconds": 1, "note": "tsc: 92 errores, idénticos fila por fila a tsc-baseline.txt; 0 nuevos."},
-    {"name": "unit", "exit": 1, "seconds": 83, "note": "30 suites fallan (199 pruebas), las mismas 30 suites y 199 pruebas fallan en main; ninguna suite de la feature. Todas las suites de la feature pasan."},
-    {"name": "integration", "exit": 1, "seconds": 2, "note": "rutas business-projections y migrate: 5/5 suites, 52/52 pruebas, exit 0. Persistencia (jest -c jest.integration.config.js): bloqueada, falta TEST_DATABASE_URL; no se saltó."},
-    {"name": "build", "exit": 0, "seconds": 19, "note": ""},
-    {"name": "e2e", "exit": 254, "seconds": 1, "note": "partial: no pudo correr en esta máquina; playwright no está instalado (ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL: Command \"playwright\" not found) y tests/e2e no existe; bloqueada por aprobación de @playwright/test."}
+    {"name": "lint", "exit": 1, "seconds": 8, "note": "next lint y prettier --check fallan solo en archivos preexistentes fuera de la feature: 0 hallazgos en app/simular-ingresos ni components/business-projections (prettier --check de los 12 archivos cambiados: OK). Misma situación que la corrida 1."},
+    {"name": "types", "exit": 2, "seconds": 2, "note": "tsc: 92 errores, idénticos fila por fila a tsc-baseline.txt; 0 nuevos; 0 en archivos de la feature."},
+    {"name": "unit", "exit": 1, "seconds": 83, "note": "jest completo: 30 de 145 suites fallan (199 de 1952 pruebas), las mismas de la corrida 1; ninguna de la feature. components/business-projections: 6/6 suites, 83/83 pruebas pasan. app/simular-ingresos no tiene pruebas. Ninguna intermitente: cada archivo fallido se repitió una vez con los mismos conteos."},
+    {"name": "integration", "exit": 1, "seconds": 2, "note": "partial: rutas business-projections y migrate 5/5 suites, 52/52 pruebas, exit 0. Persistencia (jest -c jest.integration.config.js) no pudo correr: falta TEST_DATABASE_URL en .env.local; la guarda la rechaza y no se saltó."},
+    {"name": "build", "exit": 0, "seconds": 13, "note": ""},
+    {"name": "e2e", "exit": 127, "seconds": 0, "note": "partial: no pudo correr en esta máquina; tests/e2e no existe en el repositorio y Playwright no está instalado en node_modules."}
   ],
   "flaky": []
 }

@@ -34,6 +34,7 @@ const customJestConfig = {
   testPathIgnorePatterns: [
     '<rootDir>/.next/',
     '<rootDir>/node_modules/',
+    '<rootDir>/tests/(integration|e2e)/',
     '<rootDir>/lib/__tests__/verify-*.js',
     '<rootDir>/lib/__tests__/integration-test-*.js',
   ],

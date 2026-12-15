@@ -42,7 +42,7 @@ export function CalendarFields({
               <p
                 id={`${testId}-error`}
                 data-testid={`${testId}-error`}
-                className="text-sm text-destructive"
+                className="text-sm text-destructive dark:text-red-400"
               >
                 {error}
               </p>

@@ -71,7 +71,7 @@ export function StreamRow({
             <p
               id={`${id}-name-error`}
               data-testid={`${id}-name-error`}
-              className="text-sm text-destructive"
+              className="text-sm text-destructive dark:text-red-400"
             >
               {nameError}
             </p>
@@ -94,7 +94,7 @@ export function StreamRow({
               <p
                 id={`${id}-pct-error`}
                 data-testid={`${id}-pct-error`}
-                className="text-sm text-destructive"
+                className="text-sm text-destructive dark:text-red-400"
               >
                 {percentageError}
               </p>
@@ -160,7 +160,7 @@ export function StreamRow({
                   <p
                     id={`${id}-${suffix}-error`}
                     data-testid={`${id}-${suffix}-error`}
-                    className="text-sm text-destructive"
+                    className="text-sm text-destructive dark:text-red-400"
                   >
                     {error}
                   </p>

@@ -131,8 +131,8 @@ function ScenarioCard({
                   data-testid={`bp-cmp-${id}-diff-${period}`}
                   className={
                     scenario.differences[period].pesos < 0
-                      ? 'text-red-700'
-                      : 'text-green-700'
+                      ? 'text-red-700 dark:text-red-400'
+                      : 'text-green-700 dark:text-green-400'
                   }
                 >
                   {formatDifference(scenario.differences[period])}
@@ -250,7 +250,7 @@ export function ComparisonView({ ids, referenceId }: ComparisonViewProps) {
   if (state.status === 'error') {
     return (
       <div className="space-y-3">
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-destructive dark:text-red-400">
           {state.message}
         </p>
         {backLink}

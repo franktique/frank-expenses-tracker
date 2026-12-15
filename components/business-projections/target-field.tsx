@@ -35,7 +35,7 @@ export function TargetField({
         <p
           id="bp-target-error"
           data-testid="bp-target-error"
-          className="text-sm text-destructive"
+          className="text-sm text-destructive dark:text-red-400"
         >
           {error}
         </p>

@@ -278,7 +278,7 @@ export function ScenarioList() {
       ) : null}
 
       {state === 'error' ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive dark:text-red-400">
           {loadError}
         </p>
       ) : null}
@@ -357,7 +357,7 @@ export function ScenarioList() {
                             <p
                               id={`bp-rename-error-${scenario.id}`}
                               data-testid={`bp-rename-error-${scenario.id}`}
-                              className="text-sm text-destructive"
+                              className="text-sm text-destructive dark:text-red-400"
                             >
                               {renameError}
                             </p>

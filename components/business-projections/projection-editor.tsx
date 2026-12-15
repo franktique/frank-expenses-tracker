@@ -245,7 +245,7 @@ export function ProjectionEditor({ initialScenario }: ProjectionEditorProps) {
               <p
                 id="bp-name-error"
                 data-testid="bp-name-error"
-                className="text-sm text-destructive"
+                className="text-sm text-destructive dark:text-red-400"
               >
                 {fieldErrors.name.message}
               </p>

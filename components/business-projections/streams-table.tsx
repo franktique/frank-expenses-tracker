@@ -67,7 +67,7 @@ export function StreamsTable({
           <p
             data-testid="bp-split-incomplete"
             role="status"
-            className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+            className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive dark:text-red-400"
           >
             {splitNotice}
           </p>

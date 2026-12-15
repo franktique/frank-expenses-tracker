@@ -42,7 +42,7 @@ export function SaveBar({
           <p
             data-testid="bp-save-error"
             role="alert"
-            className="text-destructive"
+            className="text-destructive dark:text-red-400"
           >
             {error}
           </p>

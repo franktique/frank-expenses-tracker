@@ -4,6 +4,10 @@ import { DebtCardGroup } from '../debt-card-group';
 import type { CardSummary } from '@/lib/debt-tracking/card-limit';
 import type { CreditCardDebtGroup } from '@/types/debt-tracking';
 
+jest.mock('@/context/budget-context', () => ({
+  useBudget: () => ({ refreshData: jest.fn() }),
+}));
+
 const CARD = {
   id: 'card-nu',
   bank_name: 'Nu',
@@ -272,5 +276,33 @@ describe('DebtCardGroup limit block', () => {
 
     expect(await screen.findByText(/Cupo total/)).toBeInTheDocument();
     expect(onLimitSaved).toHaveBeenCalledWith('card-nu', 12_000_000);
+  });
+});
+
+describe('DebtCardGroup statements entry', () => {
+  it('shows the statement count and opens the statements sheet', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        statements: [],
+        result: { lines: [], leftovers: [] },
+      }),
+    });
+    const { user } = renderGroup(summary());
+
+    await user.click(screen.getByRole('button', { name: 'Extractos (1)' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Extractos · Nu ···1111' })
+    ).toBeInTheDocument();
+  });
+
+  it('counts zero statements when the card has none', () => {
+    renderGroup(summary({ statements: [] }));
+
+    expect(
+      screen.getByRole('button', { name: 'Extractos (0)' })
+    ).toBeInTheDocument();
   });
 });

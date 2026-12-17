@@ -46,13 +46,23 @@ async function request(url: string, method: string, body?: unknown) {
   return res.json();
 }
 
-export function useCardStatements(periodId: string | null) {
+/** De dónde sale la conciliación: el período activo o un mes de pago. */
+export type StatementsSource = string | { month: number; year: number } | null;
+
+const sourceUrl = (source: StatementsSource) => {
+  if (!source) return '/api/card-statements';
+  if (typeof source === 'string')
+    return `/api/card-statements?period_id=${source}`;
+  return `/api/card-statements?month=${source.month}&year=${source.year}`;
+};
+
+export function useCardStatements(source: StatementsSource) {
   const { refreshData } = useBudget();
   const [data, setData] = useState<ReconciliationResponse | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const turn = useRef(0);
   const hasData = useRef(false);
-  const dataUrl = `/api/card-statements${periodId ? `?period_id=${periodId}` : ''}`;
+  const dataUrl = sourceUrl(source);
 
   const reload = useCallback(async () => {
     const mine = ++turn.current;

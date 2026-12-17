@@ -430,6 +430,7 @@ export function DebtTrackingMain() {
                   onEdit={handleEdit}
                   onDelete={handleDelete}
                   onLimitSaved={handleLimitSaved}
+                  onStatementsChanged={handleLimitSaved}
                 />
               ))}
         </TabsContent>

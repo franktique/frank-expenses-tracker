@@ -135,17 +135,13 @@ export function DebtFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>
-            {debt ? 'Editar deuda' : 'Nueva deuda'}
-          </DialogTitle>
+          <DialogTitle>{debt ? 'Editar deuda' : 'Nueva deuda'}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {error && (
-            <p className="text-sm text-destructive">{error}</p>
-          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
 
           {/* Name */}
           <div className="space-y-1">
@@ -176,7 +172,9 @@ export function DebtFormDialog({
             <Label>Categoría de pago (opcional)</Label>
             <Select
               value={form.category_id ?? '__none__'}
-              onValueChange={(v) => set('category_id', v === '__none__' ? null : v)}
+              onValueChange={(v) =>
+                set('category_id', v === '__none__' ? null : v)
+              }
             >
               <SelectTrigger>
                 <SelectValue placeholder="Sin categoría" />
@@ -209,7 +207,9 @@ export function DebtFormDialog({
                 min="0"
                 step="any"
                 value={form.monto_original || ''}
-                onChange={(e) => set('monto_original', parseFloat(e.target.value) || 0)}
+                onChange={(e) =>
+                  set('monto_original', parseFloat(e.target.value) || 0)
+                }
               />
             </div>
             <div className="space-y-1">
@@ -219,7 +219,9 @@ export function DebtFormDialog({
                 min="0"
                 step="any"
                 value={form.saldo_actual || ''}
-                onChange={(e) => set('saldo_actual', parseFloat(e.target.value) || 0)}
+                onChange={(e) =>
+                  set('saldo_actual', parseFloat(e.target.value) || 0)
+                }
               />
             </div>
           </div>
@@ -233,7 +235,9 @@ export function DebtFormDialog({
                 min="1"
                 step="1"
                 value={form.plazo_original || ''}
-                onChange={(e) => set('plazo_original', parseInt(e.target.value) || 1)}
+                onChange={(e) =>
+                  set('plazo_original', parseInt(e.target.value) || 1)
+                }
               />
             </div>
             <div className="space-y-1">
@@ -243,7 +247,9 @@ export function DebtFormDialog({
                 min="0"
                 step="1"
                 value={form.cuotas_pendientes || ''}
-                onChange={(e) => set('cuotas_pendientes', parseInt(e.target.value) || 0)}
+                onChange={(e) =>
+                  set('cuotas_pendientes', parseInt(e.target.value) || 0)
+                }
               />
             </div>
           </div>
@@ -257,7 +263,9 @@ export function DebtFormDialog({
                 min="0"
                 step="any"
                 value={form.tasa_interes || ''}
-                onChange={(e) => set('tasa_interes', parseFloat(e.target.value) || 0)}
+                onChange={(e) =>
+                  set('tasa_interes', parseFloat(e.target.value) || 0)
+                }
                 placeholder="Ej: 24.5"
               />
             </div>
@@ -287,19 +295,21 @@ export function DebtFormDialog({
                 min="0"
                 step="any"
                 value={form.pago_mensual || ''}
-                onChange={(e) => set('pago_mensual', parseFloat(e.target.value) || 0)}
+                onChange={(e) =>
+                  set('pago_mensual', parseFloat(e.target.value) || 0)
+                }
               />
             </div>
             <div className="space-y-1">
-              <Label>
-                Valor seguro (incluido en cuota)
-              </Label>
+              <Label>Valor seguro (incluido en cuota)</Label>
               <Input
                 type="number"
                 min="0"
                 step="any"
                 value={form.valor_seguro || ''}
-                onChange={(e) => set('valor_seguro', parseFloat(e.target.value) || 0)}
+                onChange={(e) =>
+                  set('valor_seguro', parseFloat(e.target.value) || 0)
+                }
                 placeholder="0 si no aplica"
               />
               <p className="text-xs text-muted-foreground">

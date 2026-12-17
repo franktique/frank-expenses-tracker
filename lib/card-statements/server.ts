@@ -52,7 +52,9 @@ export function toStatement(row: any, cards: AppCard[]): StoredStatement {
 
 /** Guarda o reemplaza el extracto de esa tarjeta y ese corte. */
 export async function saveStatement(
-  parsed: ParsedStatement
+  parsed: ParsedStatement,
+  /** Tarjeta que el dueño confirmó a mano; manda sobre la que se adivina. */
+  confirmedCardId: string | null = null
 ): Promise<{ id: string; replaced: boolean; month: number; year: number }> {
   const { month, year } = paymentMonthOf(parsed.dueDate, parsed.cutoff);
   const card = cardsOf(parsed, await loadCards())[0]?.id ?? null;
@@ -79,12 +81,14 @@ export async function saveStatement(
       (bank, last_four_digits, cutoff_date, payment_month, payment_year, credit_card_id, payment_category_id, data)
     VALUES
       (${parsed.bank}, ${parsed.lastFour}, ${parsed.cutoff}, ${month}, ${year},
-       ${prior?.credit_card_id ?? card}, ${category}, ${data}::jsonb)
+       ${confirmedCardId ?? prior?.credit_card_id ?? card}, ${category}, ${data}::jsonb)
     ON CONFLICT (bank, last_four_digits, cutoff_date) DO UPDATE SET
       data = EXCLUDED.data,
       payment_month = EXCLUDED.payment_month,
       payment_year = EXCLUDED.payment_year,
-      credit_card_id = COALESCE(card_statements.credit_card_id, EXCLUDED.credit_card_id),
+      credit_card_id = CASE WHEN ${confirmedCardId !== null}::boolean
+        THEN EXCLUDED.credit_card_id
+        ELSE COALESCE(card_statements.credit_card_id, EXCLUDED.credit_card_id) END,
       payment_category_id = COALESCE(card_statements.payment_category_id, EXCLUDED.payment_category_id),
       updated_at = NOW()
     RETURNING id

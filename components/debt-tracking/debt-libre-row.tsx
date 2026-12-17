@@ -1,7 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Pencil, Trash2, CheckCircle } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Trash2,
+  CheckCircle,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DebtProjectionTable } from './debt-projection-table';
@@ -35,10 +41,10 @@ export function DebtLibreRow({
   const breakdown = calculateDebtMonthlyBreakdown(debt);
 
   return (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="overflow-hidden rounded-lg border">
       {/* Summary row */}
       <div
-        className="flex items-center gap-2 px-4 py-3 cursor-pointer hover:bg-muted/50 select-none"
+        className="flex cursor-pointer select-none items-center gap-2 px-4 py-3 hover:bg-muted/50"
         onClick={() => setExpanded((v) => !v)}
       >
         <span className="text-muted-foreground">
@@ -49,30 +55,32 @@ export function DebtLibreRow({
           )}
         </span>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-medium truncate">{debt.name}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate font-medium">{debt.name}</span>
             {debt.category && (
               <Badge variant="outline" className="text-xs">
                 {debt.category.name}
               </Badge>
             )}
             {debt.cuotas_pendientes === 0 && (
-              <Badge className="text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
+              <Badge className="bg-green-100 text-xs text-green-800 dark:bg-green-900 dark:text-green-100">
                 Liquidada
               </Badge>
             )}
           </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             Tasa: {debt.tasa_interes}% {debt.tipo_tasa}
             {debt.dia_pago ? ` · Día de pago: ${debt.dia_pago}` : ''}
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-5 text-sm text-right shrink-0">
+        <div className="hidden shrink-0 items-center gap-5 text-right text-sm sm:flex">
           <div>
             <div className="text-xs text-muted-foreground">Saldo</div>
-            <div className="font-semibold">{formatCurrency(debt.saldo_actual)}</div>
+            <div className="font-semibold">
+              {formatCurrency(debt.saldo_actual)}
+            </div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Cuotas pend.</div>
@@ -80,27 +88,35 @@ export function DebtLibreRow({
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Pago mensual</div>
-            <div className="font-semibold">{formatCurrency(debt.pago_mensual)}</div>
+            <div className="font-semibold">
+              {formatCurrency(debt.pago_mensual)}
+            </div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Capital</div>
-            <div className="font-semibold text-blue-600">{formatCurrency(breakdown.capital)}</div>
+            <div className="font-semibold text-blue-600">
+              {formatCurrency(breakdown.capital)}
+            </div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Intereses</div>
-            <div className="font-semibold text-amber-600">{formatCurrency(breakdown.intereses)}</div>
+            <div className="font-semibold text-amber-600">
+              {formatCurrency(breakdown.intereses)}
+            </div>
           </div>
           {breakdown.seguro > 0 && (
             <div>
               <div className="text-xs text-muted-foreground">Seguro</div>
-              <div className="font-semibold text-purple-600">{formatCurrency(breakdown.seguro)}</div>
+              <div className="font-semibold text-purple-600">
+                {formatCurrency(breakdown.seguro)}
+              </div>
             </div>
           )}
         </div>
 
         {/* Actions */}
         <div
-          className="flex items-center gap-1 shrink-0"
+          className="flex shrink-0 items-center gap-1"
           onClick={(e) => e.stopPropagation()}
         >
           <Button
@@ -133,10 +149,12 @@ export function DebtLibreRow({
       </div>
 
       {/* Mobile summary */}
-      <div className="sm:hidden px-4 pb-2 flex gap-4 text-sm">
+      <div className="flex gap-4 px-4 pb-2 text-sm sm:hidden">
         <div>
           <span className="text-muted-foreground">Saldo: </span>
-          <span className="font-medium">{formatCurrency(debt.saldo_actual)}</span>
+          <span className="font-medium">
+            {formatCurrency(debt.saldo_actual)}
+          </span>
         </div>
         <div>
           <span className="text-muted-foreground">Cuotas: </span>
@@ -144,13 +162,15 @@ export function DebtLibreRow({
         </div>
         <div>
           <span className="text-muted-foreground">Pago: </span>
-          <span className="font-medium">{formatCurrency(debt.pago_mensual)}</span>
+          <span className="font-medium">
+            {formatCurrency(debt.pago_mensual)}
+          </span>
         </div>
       </div>
 
       {/* Expanded projection */}
       {expanded && (
-        <div className="border-t px-4 py-4 bg-muted/20">
+        <div className="border-t bg-muted/20 px-4 py-4">
           <DebtProjectionTable debt={debt} />
         </div>
       )}

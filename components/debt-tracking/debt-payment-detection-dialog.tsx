@@ -87,26 +87,28 @@ export function DebtPaymentDetectionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-h-[80vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Pagos detectados en el periodo</DialogTitle>
           <DialogDescription>
-            Se encontraron gastos en categorías asociadas a tus deudas. Selecciona
-            las deudas que deseas actualizar (aplicar un período de amortización).
+            Se encontraron gastos en categorías asociadas a tus deudas.
+            Selecciona las deudas que deseas actualizar (aplicar un período de
+            amortización).
           </DialogDescription>
         </DialogHeader>
 
-        {error && (
-          <p className="text-sm text-destructive">{error}</p>
-        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="space-y-4">
           {detections.map((detection) => (
             <div key={detection.category_id} className="space-y-2">
               <div className="flex items-center gap-2">
-                <span className="font-medium text-sm">{detection.category_name}</span>
+                <span className="text-sm font-medium">
+                  {detection.category_name}
+                </span>
                 <Badge variant="outline" className="text-xs">
-                  {detection.expense_count} gasto(s) · {formatCurrency(detection.expense_total)}
+                  {detection.expense_count} gasto(s) ·{' '}
+                  {formatCurrency(detection.expense_total)}
                 </Badge>
               </div>
               <div className="space-y-1 pl-3">
@@ -116,7 +118,7 @@ export function DebtPaymentDetectionDialog({
                   return (
                     <label
                       key={debt.id}
-                      className="flex items-start gap-2 cursor-pointer rounded p-2 hover:bg-muted/50"
+                      className="flex cursor-pointer items-start gap-2 rounded p-2 hover:bg-muted/50"
                     >
                       <input
                         type="checkbox"
@@ -126,16 +128,16 @@ export function DebtPaymentDetectionDialog({
                       />
                       <div className="flex-1 text-sm">
                         <div className="font-medium">{debt.name}</div>
-                        <div className="text-xs text-muted-foreground space-y-0.5">
+                        <div className="space-y-0.5 text-xs text-muted-foreground">
                           <div>
                             Saldo: {formatCurrency(debt.saldo_actual)} →{' '}
-                            <span className="text-green-600 font-medium">
+                            <span className="font-medium text-green-600">
                               {formatCurrency(preview.saldo_actual)}
                             </span>
                           </div>
                           <div>
                             Cuotas: {debt.cuotas_pendientes} →{' '}
-                            <span className="text-green-600 font-medium">
+                            <span className="font-medium text-green-600">
                               {preview.cuotas_pendientes}
                             </span>
                           </div>
@@ -157,9 +159,7 @@ export function DebtPaymentDetectionDialog({
             onClick={handleApply}
             disabled={applying || selected.size === 0}
           >
-            {applying
-              ? 'Aplicando...'
-              : `Aplicar ${selected.size} deuda(s)`}
+            {applying ? 'Aplicando...' : `Aplicar ${selected.size} deuda(s)`}
           </Button>
         </DialogFooter>
       </DialogContent>

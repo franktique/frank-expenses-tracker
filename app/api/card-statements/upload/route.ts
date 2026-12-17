@@ -1,7 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { ReadError, readStatement } from '@/lib/card-statements/readers';
 import { readPdf, PdfPasswordError } from '@/lib/card-statements/pdf';
-import { saveStatement } from '@/lib/card-statements/server';
+import { cardsOf } from '@/lib/card-statements/links';
+import { loadCards, saveStatement } from '@/lib/card-statements/server';
+import { totalBalanceOf } from '@/lib/card-statements/balance';
 import { isMissingTable } from '@/lib/card-statements/tables';
 import type { ParsedStatement } from '@/types/card-statements';
 
@@ -10,14 +13,25 @@ export const runtime = 'nodejs';
 // Vercel corta los cuerpos de más de 4,5 MB.
 const MAX_BYTES = 4 * 1024 * 1024;
 
+const CardId = z.string().uuid().nullable();
+
 const fail = (code: string, error: string, status: number) =>
   NextResponse.json({ code, error }, { status });
 
 /** Recibe un PDF, lo lee, guarda sus líneas y descarta el archivo. */
 export async function POST(request: NextRequest) {
   let parsed: ParsedStatement;
+  let expectedCardId: string | null;
+  let confirmCardId: string | null;
   try {
     const form = await request.formData();
+    const expected = CardId.safeParse(form.get('expectedCardId'));
+    const confirmed = CardId.safeParse(form.get('confirmCardId'));
+    if (!expected.success || !confirmed.success) {
+      return fail('invalid', 'Tarjeta inválida', 400);
+    }
+    expectedCardId = expected.data;
+    confirmCardId = confirmed.data;
     const file = form.get('file');
     const password = form.get('password');
     if (!(file instanceof File)) {
@@ -55,7 +69,24 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const saved = await saveStatement(parsed);
+    if (expectedCardId && !confirmCardId) {
+      const cards = await loadCards();
+      if (!cardsOf(parsed, cards).some((t) => t.id === expectedCardId)) {
+        const expectedLastFour =
+          cards.find((t) => t.id === expectedCardId)?.lastFour ?? '';
+        return NextResponse.json(
+          {
+            code: 'card_mismatch',
+            error: `Este extracto es de la tarjeta ···${parsed.lastFour}, no de ···${expectedLastFour}. ¿Asociarlo a esta tarjeta?`,
+            bank: parsed.bank,
+            lastFour: parsed.lastFour,
+            expectedLastFour,
+          },
+          { status: 409 }
+        );
+      }
+    }
+    const saved = await saveStatement(parsed, confirmCardId);
     return NextResponse.json(
       {
         ...saved,
@@ -65,6 +96,8 @@ export async function POST(request: NextRequest) {
         lines: parsed.lines.length,
         matches: parsed.sumChecks.every((c) => c.matches),
         foreignSections: parsed.foreignSections,
+        ...totalBalanceOf(parsed),
+        cutoff: parsed.cutoff,
       },
       { status: saved.replaced ? 200 : 201 }
     );

@@ -127,6 +127,9 @@ describe('POST /api/card-statements/upload', () => {
       lines: 1,
       matches: true,
       foreignSections: [],
+      totalBalance: 50_000,
+      totalBalanceSource: 'computed',
+      cutoff: '2026-11-19',
     });
     expect(mockReadPdf.mock.calls[0][1]).toBeUndefined();
   });

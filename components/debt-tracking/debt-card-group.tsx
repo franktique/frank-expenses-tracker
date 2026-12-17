@@ -24,6 +24,7 @@ import type {
   DebtObligation,
 } from '@/types/debt-tracking';
 import { CardLimitEditor } from './card-limit-editor';
+import { CardStatementsPanel } from './card-statements-panel';
 
 interface DebtCardGroupProps {
   group: CreditCardDebtGroup;
@@ -32,6 +33,8 @@ interface DebtCardGroupProps {
   onEdit: (debt: DebtObligation) => void;
   onDelete: (debt: DebtObligation) => void;
   onLimitSaved?: (cardId: string, limit: number | null) => void;
+  /** Se cargó, reemplazó o eliminó un extracto de la tarjeta. */
+  onStatementsChanged?: () => void;
 }
 
 function formatCurrency(value: number): string {
@@ -61,9 +64,11 @@ function FranchiseBadge({ franchise }: { franchise: string }) {
 function CardLimitBlock({
   summary,
   onLimitSaved,
+  onOpenStatements,
 }: {
   summary: CardSummary;
   onLimitSaved?: (cardId: string, limit: number | null) => void;
+  onOpenStatements: () => void;
 }) {
   const { card, limit, statements } = summary;
   const latest = statements[0];
@@ -127,6 +132,12 @@ function CardLimitBlock({
         </p>
       )}
 
+      <div className="ml-auto self-center">
+        <Button variant="outline" className="h-11" onClick={onOpenStatements}>
+          Extractos ({statements.length})
+        </Button>
+      </div>
+
       {limit.debtsDifference !== null && (
         <p className="basis-full text-xs text-muted-foreground">
           {`Deudas registradas: ${formatPesos(limit.debtsBalance)} (${
@@ -146,7 +157,9 @@ export function DebtCardGroup({
   onEdit,
   onDelete,
   onLimitSaved,
+  onStatementsChanged,
 }: DebtCardGroupProps) {
+  const [statementsOpen, setStatementsOpen] = useState(false);
   const [view, setView] = useState<'mensual' | 'proyeccion'>('mensual');
   const [liquidated, setLiquidated] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState(false);
@@ -253,7 +266,19 @@ export function DebtCardGroup({
       </div>
 
       {summary && (
-        <CardLimitBlock summary={summary} onLimitSaved={onLimitSaved} />
+        <CardLimitBlock
+          summary={summary}
+          onLimitSaved={onLimitSaved}
+          onOpenStatements={() => setStatementsOpen(true)}
+        />
+      )}
+      {summary && (
+        <CardStatementsPanel
+          summary={summary}
+          open={statementsOpen}
+          onOpenChange={setStatementsOpen}
+          onChanged={() => onStatementsChanged?.()}
+        />
       )}
 
       {!collapsed && (

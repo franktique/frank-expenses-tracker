@@ -120,7 +120,15 @@ describe('guardar un extracto', () => {
       'c1',
       'k7',
       JSON.stringify(data),
+      false,
     ]);
+  });
+
+  it('la tarjeta confirmada por el dueño manda sobre la recordada', async () => {
+    saving({ prior: { payment_category_id: 'k9', credit_card_id: 'c9' } });
+    await saveStatement(parsed(), 'c5');
+    const values = callWith('INSERT INTO')?.values;
+    expect([values?.[5], values?.[6], values?.[8]]).toEqual(['c5', 'k9', true]);
   });
 
   it('recuerda la tarjeta y la categoría que elegiste el mes pasado', async () => {

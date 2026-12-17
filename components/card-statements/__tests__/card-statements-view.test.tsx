@@ -68,6 +68,7 @@ function load(statements: StoredStatement[], expenses: RegisteredExpense[]) {
       decisions: [],
     }),
     cards: [CARD],
+    fixes: {},
     budgets: {},
     suggestions: {},
     otherMonths: [],

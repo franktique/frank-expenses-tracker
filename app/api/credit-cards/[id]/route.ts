@@ -5,6 +5,10 @@ import {
   UpdateCreditCardStatusSchema,
   CREDIT_CARD_ERROR_MESSAGES,
 } from '@/types/credit-cards';
+import {
+  isMissingLimitColumn,
+  missingMigrationResponse,
+} from '@/lib/credit-cards/missing-limit-column';
 
 /** BIGINT llega como texto desde Neon: el cupo se expone como número o null. */
 const withLimit = <T extends { credit_limit?: unknown }>(card: T) => ({
@@ -165,6 +169,7 @@ export async function PUT(
 
     return NextResponse.json(withLimit(updatedCard));
   } catch (error) {
+    if (isMissingLimitColumn(error)) return missingMigrationResponse();
     console.error('Error updating credit card:', error);
     return NextResponse.json(
       { error: (error as Error).message },

@@ -224,3 +224,94 @@ describe('GET credit cards credit_limit', () => {
     expect(await res.json()).toEqual({ ...ROW, credit_limit: null });
   });
 });
+
+describe('credit cards before the credit_limit migration', () => {
+  const MISSING = Object.assign(
+    new Error('column "credit_limit" does not exist'),
+    { code: '42703' }
+  );
+  const MISSING_BODY = {
+    code: 'missing_migration',
+    error: 'Falta preparar el cupo y los extractos.',
+  };
+  const LEGACY_ROW = {
+    id: ID,
+    bank_name: 'Nu',
+    franchise: 'mastercard',
+    last_four_digits: '1111',
+    is_active: true,
+    cutoff_day: 18,
+    created_at: '2026-11-01T00:00:00.000Z',
+    updated_at: '2026-11-01T00:00:00.000Z',
+  };
+
+  it('GET lists the cards with credit_limit null', async () => {
+    mockSql.mockImplementation((strings: TemplateStringsArray) =>
+      text(strings).includes('credit_limit')
+        ? Promise.reject(MISSING)
+        : Promise.resolve([LEGACY_ROW])
+    );
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      credit_cards: [{ ...LEGACY_ROW, credit_limit: null }],
+      total_count: 1,
+    });
+    expect(mockSql).toHaveBeenCalledTimes(2);
+  });
+
+  it('GET still fails with 500 on any other database error', async () => {
+    mockSql.mockRejectedValue(new Error('sin conexión'));
+    const res = await GET();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'sin conexión' });
+  });
+
+  it('POST with a limit answers 409 missing_migration', async () => {
+    mockSql.mockImplementation((strings: TemplateStringsArray) =>
+      text(strings).startsWith('INSERT')
+        ? Promise.reject(MISSING)
+        : Promise.resolve([])
+    );
+    const res = await POST(
+      request('POST', { ...CARD, credit_limit: 5_000_000 })
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(MISSING_BODY);
+    expect(callsWith('INSERT INTO credit_cards')).toHaveLength(1);
+  });
+
+  it('POST without a limit still creates the card', async () => {
+    mockSql.mockImplementation((strings: TemplateStringsArray) => {
+      const sqlText = text(strings);
+      if (sqlText.startsWith('INSERT') && sqlText.includes('credit_limit'))
+        return Promise.reject(MISSING);
+      return Promise.resolve(sqlText.startsWith('INSERT') ? [LEGACY_ROW] : []);
+    });
+    const res = await POST(request('POST', CARD));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({
+      success: true,
+      credit_card: { ...LEGACY_ROW, credit_limit: null },
+      message: 'Tarjeta de crédito creada exitosamente',
+    });
+    const fallback = callsWith('INSERT INTO credit_cards').at(-1)!;
+    expect(fallback.slice(1)).toEqual(['Nu', 'mastercard', '1111', true, null]);
+  });
+
+  it('PUT with a limit answers 409 missing_migration', async () => {
+    mockSql.mockResolvedValue([LEGACY_ROW]);
+    mockQuery.mockRejectedValue(MISSING);
+    const res = await PUT(request('PUT', { credit_limit: 2_500_000 }), ctx);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(MISSING_BODY);
+  });
+
+  it('PUT without a limit keeps working', async () => {
+    mockSql.mockResolvedValue([LEGACY_ROW]);
+    mockQuery.mockResolvedValue([LEGACY_ROW]);
+    const res = await PUT(request('PUT', { cutoff_day: 20 }), ctx);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ...LEGACY_ROW, credit_limit: null });
+  });
+});

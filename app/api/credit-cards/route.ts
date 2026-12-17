@@ -4,6 +4,10 @@ import {
   CreateCreditCardSchema,
   CREDIT_CARD_ERROR_MESSAGES,
 } from '@/types/credit-cards';
+import {
+  isMissingLimitColumn,
+  missingMigrationResponse,
+} from '@/lib/credit-cards/missing-limit-column';
 
 /** BIGINT llega como texto desde Neon: el cupo se expone como número o null. */
 const withLimit = <T extends { credit_limit?: unknown }>(card: T) => ({
@@ -11,9 +15,9 @@ const withLimit = <T extends { credit_limit?: unknown }>(card: T) => ({
   credit_limit: card.credit_limit == null ? null : Number(card.credit_limit),
 });
 
-export async function GET() {
+async function listCards() {
   try {
-    const creditCards = await sql`
+    return await sql`
       SELECT
         id,
         bank_name,
@@ -27,6 +31,28 @@ export async function GET() {
       FROM credit_cards
       ORDER BY bank_name, franchise, last_four_digits
     `;
+  } catch (error) {
+    if (!isMissingLimitColumn(error)) throw error;
+    // Sin la migración del cupo las tarjetas siguen listándose, sin cupo.
+    return await sql`
+      SELECT
+        id,
+        bank_name,
+        franchise,
+        last_four_digits,
+        is_active,
+        cutoff_day,
+        created_at,
+        updated_at
+      FROM credit_cards
+      ORDER BY bank_name, franchise, last_four_digits
+    `;
+  }
+}
+
+export async function GET() {
+  try {
+    const creditCards = await listCards();
 
     return NextResponse.json({
       credit_cards: creditCards.map(withLimit),
@@ -85,22 +111,44 @@ export async function POST(request: NextRequest) {
     }
 
     // Create the credit card
-    const [newCreditCard] = await sql`
-      INSERT INTO credit_cards (bank_name, franchise, last_four_digits, is_active, cutoff_day, credit_limit)
-      VALUES (${bank_name}, ${franchise}, ${last_four_digits}, ${
-        is_active ?? true
-      }, ${cutoff_day ?? null}, ${credit_limit || null})
-      RETURNING
-        id,
-        bank_name,
-        franchise,
-        last_four_digits,
-        is_active,
-        cutoff_day,
-        credit_limit,
-        created_at,
-        updated_at
-    `;
+    let newCreditCard;
+    try {
+      [newCreditCard] = await sql`
+        INSERT INTO credit_cards (bank_name, franchise, last_four_digits, is_active, cutoff_day, credit_limit)
+        VALUES (${bank_name}, ${franchise}, ${last_four_digits}, ${
+          is_active ?? true
+        }, ${cutoff_day ?? null}, ${credit_limit || null})
+        RETURNING
+          id,
+          bank_name,
+          franchise,
+          last_four_digits,
+          is_active,
+          cutoff_day,
+          credit_limit,
+          created_at,
+          updated_at
+      `;
+    } catch (error) {
+      if (!isMissingLimitColumn(error)) throw error;
+      if (credit_limit) return missingMigrationResponse();
+      // Sin cupo que guardar, la tarjeta se crea aunque falte la columna.
+      [newCreditCard] = await sql`
+        INSERT INTO credit_cards (bank_name, franchise, last_four_digits, is_active, cutoff_day)
+        VALUES (${bank_name}, ${franchise}, ${last_four_digits}, ${
+          is_active ?? true
+        }, ${cutoff_day ?? null})
+        RETURNING
+          id,
+          bank_name,
+          franchise,
+          last_four_digits,
+          is_active,
+          cutoff_day,
+          created_at,
+          updated_at
+      `;
+    }
 
     return NextResponse.json(
       {

@@ -37,6 +37,8 @@ const parsed = (): ParsedStatement => ({
   dueDate: '2026-12-09',
   minimumPayment: 40_000,
   totalPayment: 120_000,
+  totalBalance: 40_000,
+  totalBalanceSource: 'computed',
   status: null,
   sumChecks: [],
   foreignSections: [],

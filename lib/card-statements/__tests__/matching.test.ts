@@ -38,12 +38,16 @@ describe('conciliar', () => {
   });
 
   it.each([
-    ['otra tarjeta', { creditCardId: 'c2' }],
-    ['ninguna tarjeta', { creditCardId: null }],
-    ['efectivo', { creditCardId: null, method: 'cash' }],
-  ])('reconoce un gasto puesto en %s', (_n, x) => {
+    ['otra tarjeta', { creditCardId: 'c2' }, 'wrong_card'],
+    ['ninguna tarjeta', { creditCardId: null }, 'wrong_card'],
+    [
+      'efectivo',
+      { creditCardId: null, method: 'cash' },
+      'wrong_payment_method',
+    ],
+  ])('reconoce un gasto puesto en %s', (_n, x, verdict) => {
     const r = one(statement([line()]), [expense(x)]);
-    expect(r.verdict).toBe('wrong_card');
+    expect(r.verdict).toBe(verdict);
     expect(r.expenses).toHaveLength(1);
   });
 

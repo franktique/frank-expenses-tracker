@@ -376,7 +376,7 @@ export function DebtTrackingMain() {
             <div className="py-12 text-center text-muted-foreground">
               <p>No hay deudas de crédito libre registradas.</p>
               <p className="mt-1 text-sm">
-                Haz clic en "Nueva deuda" para agregar una.
+                Haz clic en &quot;Nueva deuda&quot; para agregar una.
               </p>
             </div>
           ) : (

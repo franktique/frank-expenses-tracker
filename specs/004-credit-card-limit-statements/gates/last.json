@@ -1,0 +1,15 @@
+{
+  "run": 1,
+  "scope": "full",
+  "commit": "2de8bb8",
+  "status": "red",
+  "parts": [
+    {"name": "lint", "exit": 1, "seconds": 15, "note": "next lint: 2 errores react/no-unescaped-entities en components/debt-tracking/debt-tracking-main.tsx:379 y 12 errores prettier en components/categories-view.tsx (ya existían); prettier --check: 173 archivos con problemas de formato, fuera de la feature"},
+    {"name": "types", "exit": 1, "seconds": 2, "note": "tsc: 92 errores (línea base: 92); ninguno en archivos de la rama; el código sale 1 porque tsc falla en el repo, no por aumento"},
+    {"name": "unit", "exit": 1, "seconds": 218, "note": "Suites: 30 fallidas, 145 pasan, 175 en total; Tests: 199 fallidos, 2032 pasan, 2231 en total. Reejecutadas las 30 una vez: mismos 199 fallos, sin intermitencias"},
+    {"name": "integration", "exit": 1, "seconds": 1, "note": "rutas con sql simulado: 14/14 suites y 158/158 pruebas pasan; suite de persistencia (tests/integration/*) falla en globalSetup: TEST_DATABASE_URL no está definida (O1). Reejecutada una vez: mismo error"},
+    {"name": "build", "exit": 0, "seconds": 18, "note": "next build correcto (no valida tipos ni lint: next.config.mjs los ignora)"},
+    {"name": "e2e", "exit": 1, "seconds": 0, "note": "no corrió: playwright no está instalado (ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL: Command \"playwright\" not found); tests/e2e/ no existe; bloqueado por O1"}
+  ],
+  "flaky": []
+}

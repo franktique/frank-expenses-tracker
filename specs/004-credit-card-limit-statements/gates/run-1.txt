@@ -1,0 +1,312 @@
+Corrida 1 — gate completo (scope: full)
+Commit: 2de8bb8 (rama franktique/feat/imporve-credit-card; árbol limpio al iniciar; sin commit)
+Comando: pnpm check  (node scripts/check.mjs)
+Fecha de inicio: 2026-12-17 10:25:45  fin: 10:30:00  total: 255s
+Salida de check.mjs: exit=1
+Notas: check.mjs no expone el código de salida de cada comando interno; el código por parte es el agregado que imprime su resumen (❌=1, ✅=0). Tiempos por parte: diferencia entre cabeceras de sección (resolución 1 s; jest imprime al final de cada parte).
+
+
+## Por parte
+
+### check:lint
+Exit: 1   Tiempo: 15 s
+Últimas 60 líneas:
+[warn] .claude/skills/speckit-specify/SKILL.md
+[warn] .claude/skills/speckit-tasks/SKILL.md
+[warn] .claude/skills/speckit-taskstoissues/SKILL.md
+[warn] .specify/integration.json
+[warn] .specify/memory/constitution.md
+[warn] .specify/templates/constitution-template.md
+[warn] .specify/templates/plan-template.md
+[warn] .specify/templates/spec-template.md
+[warn] .specify/templates/tasks-template.md
+[warn] .specify/workflows/speckit/workflow.yml
+[warn] .specify/workflows/workflow-registry.json
+[warn] app/api/assistant/conversations/[id]/route.ts
+[warn] app/api/assistant/conversations/route.ts
+[warn] app/api/categories/[id]/route.ts
+[warn] app/api/categories/route.ts
+[warn] app/api/debt-obligations/[id]/projection/route.ts
+[warn] app/api/debt-obligations/[id]/route.ts
+[warn] app/api/debt-obligations/apply-period-payments/route.ts
+[warn] app/api/debt-obligations/detect-category-payments/route.ts
+[warn] app/api/debt-obligations/route.ts
+[warn] app/api/events/[id]/associate-expenses/route.ts
+[warn] app/api/events/[id]/route.ts
+[warn] app/api/expenses/[id]/route.ts
+[warn] app/api/migrate-assistant/route.ts
+[warn] app/api/migrate-category-credit-card/route.ts
+[warn] app/api/migrate-debt-tracking/route.ts
+[warn] app/api/migrate-event-dates/route.ts
+[warn] app/api/payment-calendar/[periodId]/route.ts
+[warn] app/dashboard/credit-cards/page.tsx
+[warn] app/dashboard/payment-calendar/page.tsx
+[warn] app/layout.tsx
+[warn] app/seguimiento-deudas/page.tsx
+[warn] CLAUDE.md
+[warn] components/assistant/assistant-conversation-list.tsx
+[warn] components/assistant/assistant-trigger.tsx
+[warn] components/budgets-view.tsx
+[warn] components/categories-view.tsx
+[warn] components/category-subcatalog-dialog.tsx
+[warn] components/cotizaciones/add-item-dialog.tsx
+[warn] components/credit-card-dashboard-view.tsx
+[warn] components/events-management.tsx
+[warn] components/expense-form-dialog.tsx
+[warn] components/invest-simulator/invest-budget-capital-tab.tsx
+[warn] components/payment-calendar/payment-calendar-day-cell.tsx
+[warn] components/payment-calendar/payment-calendar-detail.tsx
+[warn] components/payment-calendar/payment-calendar-grid.tsx
+[warn] docs/feat-credit-card-category-dashboard.md
+[warn] docs/feat-credit-card-payment-projection.md
+[warn] docs/feat-dashboard-payment-completed.md
+[warn] docs/feat-payment-calendar.md
+[warn] docs/feat-periodo-local.md
+[warn] docs/feat-simulacion-columnar.md
+[warn] docs/plan-balance-KPI-adjustment.md
+[warn] docs/remove-fondos-functionality-plan.md
+[warn] docs/split-view-feature.md
+[warn] lib/__tests__/vision.test.ts
+[warn] lib/debt-tracking-calculations.ts
+[warn] lib/payment-calendar-utils.ts
+[warn] types/invest-simulator.ts
+[warn] Code style issues found in 173 files. Run Prettier with --write to fix.
+
+### check:types
+Exit: 1   Tiempo: 2 s
+Últimas 60 líneas:
+lib/__tests__/source-fund-balance-calculations.test.ts(359,34): error TS2345: Argument of type 'Request' is not assignable to parameter of type 'NextRequest'.
+  Type 'Request' is missing the following properties from type 'NextRequest': cookies, nextUrl, page, ua, [INTERNALS]
+lib/__tests__/source-fund-balance-calculations.test.ts(379,34): error TS2345: Argument of type 'Request' is not assignable to parameter of type 'NextRequest'.
+  Type 'Request' is missing the following properties from type 'NextRequest': cookies, nextUrl, page, ua, [INTERNALS]
+lib/__tests__/source-fund-migration-scenarios.test.ts(157,13): error TS7034: Variable 'expectedMigrationResult' implicitly has type 'any[]' in some locations where its type cannot be determined.
+lib/__tests__/source-fund-migration-scenarios.test.ts(159,37): error TS7005: Variable 'expectedMigrationResult' implicitly has an 'any[]' type.
+lib/__tests__/source-fund-migration-scenarios.test.ts(184,13): error TS7034: Variable 'expectedMigrationResult' implicitly has type 'any[]' in some locations where its type cannot be determined.
+lib/__tests__/source-fund-migration-scenarios.test.ts(186,37): error TS7005: Variable 'expectedMigrationResult' implicitly has an 'any[]' type.
+lib/__tests__/source-fund-migration-scenarios.test.ts(228,27): error TS7006: Parameter 'r' implicitly has an 'any' type.
+lib/__tests__/source-fund-validation.test.ts(8,8): error TS2307: Cannot find module '@jest/globals' or its corresponding type declarations.
+lib/__tests__/source-fund-validation.test.ts(16,8): error TS2307: Cannot find module '../source-fund-validation' or its corresponding type declarations.
+lib/active-period-notifications.ts(117,7): error TS2353: Object literal may only specify known properties, and 'altText' does not exist in type 'ReactElement<ForwardRefExoticComponent<Omit<ToastActionProps & RefAttributes<HTMLButtonElement>, "ref"> & RefAttributes<HTMLButtonElement>>, string | JSXElementConstructor<...>>'.
+lib/active-period-notifications.ts(154,7): error TS2353: Object literal may only specify known properties, and 'altText' does not exist in type 'ReactElement<ForwardRefExoticComponent<Omit<ToastActionProps & RefAttributes<HTMLButtonElement>, "ref"> & RefAttributes<HTMLButtonElement>>, string | JSXElementConstructor<...>>'.
+lib/active-period-storage.ts(16,18): error TS2395: Individual declarations in merged declaration 'StorageError' must be all exported or all local.
+lib/active-period-storage.ts(126,30): error TS2345: Argument of type '{ type: string; message: string; }' is not assignable to parameter of type 'StorageError'.
+  Property 'name' is missing in type '{ type: string; message: string; }' but required in type 'StorageError'.
+lib/active-period-storage.ts(141,30): error TS2345: Argument of type '{ type: string; message: string; originalError: Error; }' is not assignable to parameter of type 'StorageError'.
+  Property 'name' is missing in type '{ type: string; message: string; originalError: Error; }' but required in type 'StorageError'.
+lib/active-period-storage.ts(516,7): error TS2395: Individual declarations in merged declaration 'StorageError' must be all exported or all local.
+lib/active-period-storage.ts(517,19): error TS2502: 'type' is referenced directly or indirectly in its own type annotation.
+lib/active-period-storage.ts(539,35): error TS2484: Export declaration conflicts with exported declaration of 'StorageError'.
+lib/api-error-handling.ts(66,9): error TS2454: Variable 'lastError' is used before being assigned.
+lib/budget-data-cache.ts(444,66): error TS2322: Type '{} | undefined' is not assignable to type 'T | null'.
+  Type 'undefined' is not assignable to type 'T | null'.
+lib/budget-recurrence-utils.ts(71,9): error TS2322: Type 'string' is not assignable to type '"cash" | "debit" | "credit"'.
+lib/budget-recurrence-utils.ts(100,3): error TS2322: Type '{ budgetId: string; categoryId: string; periodId: string; date: string; amount: number; paymentMethod: string; isRecurring: true; occurrenceNumber: number; totalOccurrences: number; }[]' is not assignable to type 'ExpandedBudgetPayment[]'.
+  Type '{ budgetId: string; categoryId: string; periodId: string; date: string; amount: number; paymentMethod: string; isRecurring: true; occurrenceNumber: number; totalOccurrences: number; }' is not assignable to type 'ExpandedBudgetPayment'.
+    Types of property 'paymentMethod' are incompatible.
+      Type 'string' is not assignable to type '"cash" | "debit" | "credit"'.
+lib/chart-animation-optimizer.ts(102,34): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+lib/excel-export-utils.ts(97,43): error TS2322: Type 'number' is not assignable to type 'string'.
+lib/excel-export-utils.ts(102,24): error TS2322: Type 'number' is not assignable to type 'string'.
+lib/memory-management.ts(353,22): error TS2345: Argument of type 'K | undefined' is not assignable to parameter of type 'K'.
+  'K' could be instantiated with an arbitrary type which could be unrelated to 'K | undefined'.
+lib/memory-management.ts(652,18): error TS2683: 'this' implicitly has type 'any' because it does not have a type annotation.
+lib/memory-management.ts(672,12): error TS2352: Conversion of type '{ (...args: Parameters<T>): ReturnType<T>; cancel: () => void; flush: () => ReturnType<T>; }' to type 'T & { cancel: () => void; flush: () => void; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ (...args: Parameters<T>): ReturnType<T>; cancel: () => void; flush: () => ReturnType<T>; }' is not comparable to type 'T'.
+    '{ (...args: Parameters<T>): ReturnType<T>; cancel: () => void; flush: () => ReturnType<T>; }' is assignable to the constraint of type 'T', but 'T' could be instantiated with a different subtype of constraint '(...args: any[]) => any'.
+lib/projection-mode-error-handling.ts(263,7): error TS2353: Object literal may only specify known properties, and 'altText' does not exist in type 'ReactElement<ForwardRefExoticComponent<Omit<ToastActionProps & RefAttributes<HTMLButtonElement>, "ref"> & RefAttributes<HTMLButtonElement>>, string | JSXElementConstructor<...>>'.
+lib/projection-mode-error-handling.ts(292,7): error TS2353: Object literal may only specify known properties, and 'altText' does not exist in type 'ReactElement<ForwardRefExoticComponent<Omit<ToastActionProps & RefAttributes<HTMLButtonElement>, "ref"> & RefAttributes<HTMLButtonElement>>, string | JSXElementConstructor<...>>'.
+lib/projection-mode-error-handling.ts(318,9): error TS2353: Object literal may only specify known properties, and 'altText' does not exist in type 'ReactElement<ForwardRefExoticComponent<Omit<ToastActionProps & RefAttributes<HTMLButtonElement>, "ref"> & RefAttributes<HTMLButtonElement>>, string | JSXElementConstructor<...>>'.
+lib/projection-mode-error-handling.ts(357,7): error TS2353: Object literal may only specify known properties, and 'altText' does not exist in type 'ReactElement<ForwardRefExoticComponent<Omit<ToastActionProps & RefAttributes<HTMLButtonElement>, "ref"> & RefAttributes<HTMLButtonElement>>, string | JSXElementConstructor<...>>'.
+lib/projection-mode-error-handling.ts(402,7): error TS2353: Object literal may only specify known properties, and 'altText' does not exist in type 'ReactElement<ForwardRefExoticComponent<Omit<ToastActionProps & RefAttributes<HTMLButtonElement>, "ref"> & RefAttributes<HTMLButtonElement>>, string | JSXElementConstructor<...>>'.
+lib/simulation-error-handling.ts(82,9): error TS2454: Variable 'lastError' is used before being assigned.
+lib/subgroup-template-db-utils.ts(601,36): error TS18048: 'categoryName' is possibly 'undefined'.
+lib/subgroup-template-db-utils.ts(603,17): error TS18048: 'categoryName' is possibly 'undefined'.
+lib/visibility-calculation-utils.ts(218,7): error TS2353: Object literal may only specify known properties, and 'expectedSavings' does not exist in type 'Subtotals'.
+types/__tests__/estudios.test.ts(1,38): error TS2307: Cannot find module '@jest/globals' or its corresponding type declarations.
+types/__tests__/estudios.test.ts(67,9): error TS2322: Type 'null' is not assignable to type 'number | undefined'.
+types/__tests__/type-integration.test.ts(1,38): error TS2307: Cannot find module '@jest/globals' or its corresponding type declarations.
+types/__tests__/type-integration.test.ts(6,13): error TS2339: Property 'PaymentMethod' does not exist on type 'typeof import("/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/types/estudios")'.
+types/__tests__/type-integration.test.ts(12,13): error TS2339: Property 'PaymentMethod' does not exist on type 'typeof import("/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/types/funds")'.
+types/__tests__/type-integration.test.ts(17,13): error TS2339: Property 'DashboardGrouperResult' does not exist on type 'typeof import("/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/types/dashboard")'.
+types/__tests__/type-integration.test.ts(24,38): error TS2345: Argument of type '{ expense_payment_methods: string[]; }' is not assignable to parameter of type 'PaymentMethodFilter'.
+  Types of property 'expense_payment_methods' are incompatible.
+    Type 'string[]' is not assignable to type '("cash" | "debit" | "credit")[]'.
+      Type 'string' is not assignable to type '"cash" | "debit" | "credit"'.
+types/__tests__/type-integration.test.ts(28,13): error TS2339: Property 'EstudioGrouperResponse' does not exist on type 'typeof import("/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/types/estudios")'.
+types/__tests__/type-integration.test.ts(30,25): error TS2749: 'EstudioGrouperResponse' refers to a value, but is being used as a type here. Did you mean 'typeof EstudioGrouperResponse'?
+
+### test:unit
+Exit: 1   Tiempo: 218 s
+Últimas 60 líneas:
+    > 11 | /**
+         |    ^
+      12 |  * Read-only catalog/listing tools: periods, categories, incomes, expense
+      13 |  * search, credit cards, debts, groupers, events and expense item details.
+      14 |  * Everything here is SELECT-only.
+      at Object.Request (node_modules/.pnpm/next@15.2.6_@babel+core@7.28.5_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/src/server/web/spec-extension/request.ts:14:34)
+      at Object.<anonymous> (node_modules/.pnpm/next@15.2.6_@babel+core@7.28.5_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/server.js:2:16)
+      at Object.<anonymous> (lib/assistant/tools-catalog.ts:11:17)
+      at Object.<anonymous> (lib/assistant/tools.ts:30:23)
+      at Object.<anonymous> (lib/__tests__/assistant-tools-openai.test.ts:10:16)
+FAIL components/__tests__/incomes-view.test.tsx
+  ● Test suite failed to run
+    Configuration error:
+    Could not locate module @/components/fund-filter mapped as:
+    /Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/$1.
+    Please check your configuration for these entries:
+    {
+      "moduleNameMapper": {
+        "/^@\/(.*)$/": "/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/$1"
+      },
+      "resolver": undefined
+    }
+      24 |
+      25 | // Mock FundFilter component
+    > 26 | jest.mock('@/components/fund-filter', () => ({
+         |      ^
+      27 |   FundFilter: ({ selectedFund, onFundChange, placeholder }: any) => (
+      28 |     <select
+      29 |       data-testid="fund-filter"
+      at createNoMappedModuleFoundError (node_modules/.pnpm/jest-resolve@30.2.0/node_modules/jest-resolve/build/index.js:1117:17)
+      at Object.mock (components/__tests__/incomes-view.test.tsx:26:6)
+FAIL components/__tests__/categories-view.test.tsx
+  ● Test suite failed to run
+    Cannot find module '../fund-filter' from 'components/__tests__/categories-view.test.tsx'
+      11 |
+      12 | // Mock components that we don't need to test
+    > 13 | jest.mock('../fund-filter', () => ({
+         |      ^
+      14 |   FundFilter: ({ onFundChange, selectedFund }: any) => (
+      15 |     <select
+      16 |       data-testid="fund-filter"
+      at Resolver._throwModNotFoundError (node_modules/.pnpm/jest-resolve@30.2.0/node_modules/jest-resolve/build/index.js:863:11)
+      at Object.mock (components/__tests__/categories-view.test.tsx:13:6)
+FAIL components/__tests__/visual-indicators-task11.test.tsx
+  ● Test suite failed to run
+    Cannot find module '../fund-category-relationship-indicator' from 'components/__tests__/visual-indicators-task11.test.tsx'
+      17 | } from '@/components/category-fund-info-panel';
+      18 | import { MultiFundSelector } from '@/components/multi-fund-selector';
+    > 19 | import { Fund } from '@/types/funds';
+         |                                      ^
+      20 |
+      21 | // Mock data
+      22 | const mockFunds: Fund[] = [
+      at Resolver._throwModNotFoundError (node_modules/.pnpm/jest-resolve@30.2.0/node_modules/jest-resolve/build/index.js:863:11)
+      at Object.<anonymous> (components/__tests__/visual-indicators-task11.test.tsx:19:44)
+Test Suites: 30 failed, 145 passed, 175 total
+Tests:       199 failed, 2032 passed, 2231 total
+Snapshots:   0 total
+Time:        215.197 s
+Ran all test suites.
+
+### test:integration
+Exit: 1   Tiempo: 1 s
+Últimas 60 líneas:
+PASS app/api/business-projections/__tests__/route.test.ts
+PASS app/api/business-projections/__tests__/id-route.test.ts
+PASS app/api/card-statements/__tests__/routes.test.ts
+PASS app/api/card-statements/upload/__tests__/card-mismatch.test.ts
+PASS app/api/business-projections/__tests__/duplicate-route.test.ts
+PASS app/api/business-projections/__tests__/compare-route.test.ts
+PASS app/api/card-statements/__tests__/patch-category.test.ts
+PASS app/api/card-statements/fixes/__tests__/route.test.ts
+PASS app/api/debt-obligations/cards/__tests__/route.test.ts
+PASS app/api/migrate-credit-card-limit/__tests__/route.test.ts
+PASS app/api/migrate-business-projections/__tests__/route.test.ts
+PASS app/api/card-statements/__tests__/delete.test.ts
+PASS app/api/card-statements/__tests__/month-reconciliation.test.ts
+PASS app/api/credit-cards/__tests__/credit-limit.test.ts
+Test Suites: 14 passed, 14 total
+Tests:       158 passed, 158 total
+Snapshots:   0 total
+Time:        0.666 s, estimated 1 s
+Ran all test suites matching app/api/business-projections|app/api/migrate-business-projections|app/api/debt-obligations|app/api/card-statements|app/api/credit-cards|app/api/migrate-credit-card-limit.
+Error: Jest: Got error running globalSetup - /Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/tests/integration/business-projections/global-setup.ts, reason: TEST_DATABASE_URL is not set. Point it at a dedicated Neon test branch, never at real data.
+    at assertTestDatabase (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/tests/shared/test-db-guard.ts:28:15)
+    at globalSetup (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/tests/integration/business-projections/global-setup.ts:25:41)
+    at /Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/node_modules/.pnpm/@jest+core@30.2.0/node_modules/@jest/core/build/index.js:3166:17
+    at ScriptTransformer.requireAndTranspileModule (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/node_modules/.pnpm/@jest+transform@30.2.0/node_modules/@jest/transform/build/index.js:623:24)
+    at async runGlobalHook (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/node_modules/.pnpm/@jest+core@30.2.0/node_modules/@jest/core/build/index.js:3162:9)
+    at async runJest (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/node_modules/.pnpm/@jest+core@30.2.0/node_modules/@jest/core/build/index.js:3429:5)
+    at async _run10000 (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/node_modules/.pnpm/@jest+core@30.2.0/node_modules/@jest/core/build/index.js:1543:5)
+    at async runCLI (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/node_modules/.pnpm/@jest+core@30.2.0/node_modules/@jest/core/build/index.js:1444:3)
+    at async Object.run (/Users/Franklyn_Tique/orca/workspaces/frank-expenses-tracker/feat-imporve-credit-card/node_modules/.pnpm/jest-cli@30.2.0_@types+node@22.19.2/node_modules/jest-cli/build/index.js:656:9)
+
+### build
+Exit: 0   Tiempo: 18 s
+Últimas 60 líneas:
+├ ƒ /api/simulations/[id]/incomes/[incomeId]                       562 B         102 kB
+├ ƒ /api/simulations/[id]/migrate-localstorage                     562 B         102 kB
+├ ƒ /api/simulations/[id]/save-as-template                         562 B         102 kB
+├ ƒ /api/simulations/[id]/subgroups                                562 B         102 kB
+├ ƒ /api/simulations/[id]/subgroups/[subgroupId]                   562 B         102 kB
+├ ƒ /api/subgroup-templates                                        562 B         102 kB
+├ ƒ /api/subgroup-templates/[templateId]                           562 B         102 kB
+├ ƒ /api/subgroup-templates/[templateId]/refresh                   562 B         102 kB
+├ ƒ /api/subgroup-templates/[templateId]/subgroups                 562 B         102 kB
+├ ƒ /api/subgroup-templates/[templateId]/subgroups/[subgroupId]    562 B         102 kB
+├ ƒ /api/test-db-connection                                        562 B         102 kB
+├ ƒ /api/update-budget-schema                                      562 B         102 kB
+├ ○ /asistente                                                     15 kB         170 kB
+├ ○ /categorias                                                  11.5 kB         184 kB
+├ ○ /conciliacion                                                16.8 kB         185 kB
+├ ○ /cotizaciones                                                4.22 kB         141 kB
+├ ƒ /cotizaciones/[id]                                           8.44 kB         162 kB
+├ ○ /dashboard/category-bars                                     2.61 kB         257 kB
+├ ○ /dashboard/credit-cards                                      8.87 kB         240 kB
+├ ○ /dashboard/eventos                                           15.4 kB         253 kB
+├ ○ /dashboard/groupers                                          25.7 kB         274 kB
+├ ○ /dashboard/overspend                                          4.4 kB         252 kB
+├ ○ /dashboard/overspend/all-periods                             5.28 kB         245 kB
+├ ○ /dashboard/payment-calendar                                  7.33 kB         130 kB
+├ ○ /dashboard/period-bars                                       3.62 kB         273 kB
+├ ○ /dashboard/projected-execution                               4.67 kB         232 kB
+├ ○ /dashboard/remainder                                         7.42 kB         166 kB
+├ ○ /duplicados                                                  11.1 kB         145 kB
+├ ○ /estudios                                                    6.28 kB         127 kB
+├ ƒ /estudios/[id]                                               16.4 kB         150 kB
+├ ○ /gastos                                                      30.9 kB         348 kB
+├ ○ /ingresos                                                      11 kB         193 kB
+├ ○ /login                                                       1.59 kB         118 kB
+├ ○ /periodos                                                    8.87 kB         165 kB
+├ ○ /presupuestos                                                10.9 kB         157 kB
+├ ○ /seguimiento-deudas                                          25.5 kB         215 kB
+├ ○ /setup                                                        9.9 kB         126 kB
+├ ○ /simular                                                     8.02 kB         163 kB
+├ ○ /simular-columnar                                            7.63 kB         170 kB
+├ ƒ /simular-columnar/[id]                                       30.3 kB         317 kB
+├ ○ /simular-ingresos                                            7.58 kB         149 kB
+├ ƒ /simular-ingresos/[id]                                         790 B         157 kB
+├ ƒ /simular-ingresos/comparar                                    5.2 kB         161 kB
+├ ○ /simular-ingresos/nuevo                                        311 B         153 kB
+├ ○ /simular-inversiones                                           262 B         295 kB
+├ ƒ /simular-inversiones/[id]                                    1.25 kB         296 kB
+├ ○ /simular-prestamos                                           4.28 kB         136 kB
+├ ƒ /simular-prestamos/[id]                                      13.5 kB         166 kB
+├ ○ /simular-tasas                                                 161 B         170 kB
+├ ƒ /simular-tasas/[id]                                            160 B         170 kB
+├ ƒ /simular/[id]                                                33.3 kB         331 kB
+├ ƒ /simular/[id]/analytics                                      19.7 kB         265 kB
+└ ○ /tarjetas-credito                                            11.9 kB         171 kB
++ First Load JS shared by all                                     101 kB
+  ├ chunks/3641-c9bad2bd754336ad.js                                46 kB
+  ├ chunks/71b3ff26-270392471ba9487e.js                          53.3 kB
+  └ other shared chunks (total)                                  1.98 kB
+ƒ Middleware                                                     32.9 kB
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+### test:e2e
+Exit: 1   Tiempo: 0 s
+Últimas 60 líneas:
+undefined
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command "playwright" not found
+=== Resumen de pnpm check ===
+❌ check:lint
+❌ check:types  tsc: 92 errores (línea base: 92)
+❌ test:unit
+❌ test:integration
+✅ build
+❌ test:e2e
+ ELIFECYCLE  Command failed with exit code 1.

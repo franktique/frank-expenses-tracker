@@ -6,12 +6,15 @@ const today = () => {
 };
 
 /** Cuánto queda para pagar, en palabras. */
-export function dueLabel(dueDate: string | null): {
+export function dueLabel(
+  dueDate: string | null,
+  now: string = today()
+): {
   text: string;
   urgent: boolean;
 } {
   if (!dueDate) return { text: 'Pago inmediato', urgent: true };
-  const d = daysBetween(today(), dueDate);
+  const d = daysBetween(now, dueDate);
   if (d < 0) return { text: `Venció el ${shortDate(dueDate)}`, urgent: true };
   if (d === 0) return { text: 'Vence hoy', urgent: true };
   if (d === 1) return { text: 'Vence mañana', urgent: true };

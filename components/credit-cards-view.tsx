@@ -64,6 +64,7 @@ import {
   CreditCardProjectionResponse,
 } from '@/types/credit-cards';
 import { useBudget } from '@/context/budget-context';
+import { parseLimitInput } from '@/lib/debt-tracking/card-limit';
 import {
   getSpanishMonthName,
   parseDateString,
@@ -101,6 +102,10 @@ export function CreditCardsView() {
   >('');
   const [newCardLastFourDigits, setNewCardLastFourDigits] = useState('');
   const [newCardCutoffDay, setNewCardCutoffDay] = useState('');
+  const [newCardLimit, setNewCardLimit] = useState('');
+  const [newCardLimitError, setNewCardLimitError] = useState<string | null>(
+    null
+  );
 
   // Form state for editing credit card
   const [editCard, setEditCard] = useState<CreditCard | null>(null);
@@ -110,6 +115,10 @@ export function CreditCardsView() {
   >('');
   const [editCardLastFourDigits, setEditCardLastFourDigits] = useState('');
   const [editCardCutoffDay, setEditCardCutoffDay] = useState('');
+  const [editCardLimit, setEditCardLimit] = useState('');
+  const [editCardLimitError, setEditCardLimitError] = useState<string | null>(
+    null
+  );
 
   // Payment projection state
   const [projectionData, setProjectionData] =
@@ -191,6 +200,8 @@ export function CreditCardsView() {
     setNewCardFranchise('');
     setNewCardLastFourDigits('');
     setNewCardCutoffDay('');
+    setNewCardLimit('');
+    setNewCardLimitError(null);
   };
 
   const resetEditCardForm = () => {
@@ -199,16 +210,26 @@ export function CreditCardsView() {
     setEditCardFranchise('');
     setEditCardLastFourDigits('');
     setEditCardCutoffDay('');
+    setEditCardLimit('');
+    setEditCardLimitError(null);
   };
 
   const handleAddCreditCard = async () => {
     try {
+      const limit = parseLimitInput(newCardLimit);
+      if (!limit.ok) {
+        setNewCardLimitError(limit.error);
+        return;
+      }
+      setNewCardLimitError(null);
+
       // Validate form data
       const validationResult = CreateCreditCardSchema.safeParse({
         bank_name: newCardBankName.trim(),
         franchise: newCardFranchise,
         last_four_digits: newCardLastFourDigits.trim(),
         cutoff_day: newCardCutoffDay === '' ? null : Number(newCardCutoffDay),
+        credit_limit: limit.value,
       });
 
       if (!validationResult.success) {
@@ -262,12 +283,20 @@ export function CreditCardsView() {
     if (!editCard) return;
 
     try {
+      const limit = parseLimitInput(editCardLimit);
+      if (!limit.ok) {
+        setEditCardLimitError(limit.error);
+        return;
+      }
+      setEditCardLimitError(null);
+
       // Validate form data
       const validationResult = CreateCreditCardSchema.safeParse({
         bank_name: editCardBankName.trim(),
         franchise: editCardFranchise,
         last_four_digits: editCardLastFourDigits.trim(),
         cutoff_day: editCardCutoffDay === '' ? null : Number(editCardCutoffDay),
+        credit_limit: limit.value,
       });
 
       if (!validationResult.success) {
@@ -422,6 +451,12 @@ export function CreditCardsView() {
     setEditCardCutoffDay(
       creditCard.cutoff_day ? String(creditCard.cutoff_day) : ''
     );
+    setEditCardLimit(
+      creditCard.credit_limit
+        ? String(creditCard.credit_limit).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+        : ''
+    );
+    setEditCardLimitError(null);
     setIsEditOpen(true);
   };
 
@@ -594,6 +629,22 @@ export function CreditCardsView() {
                   Día del mes en que cierra el ciclo de la tarjeta (1-31). Se
                   usa para proyectar el pago del próximo mes. Opcional.
                 </p>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="credit-limit">Cupo total (opcional)</Label>
+                <Input
+                  id="credit-limit"
+                  inputMode="numeric"
+                  value={newCardLimit}
+                  onChange={(e) => setNewCardLimit(e.target.value)}
+                  placeholder="Ej: 10.000.000"
+                  aria-invalid={newCardLimitError ? true : undefined}
+                />
+                {newCardLimitError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {newCardLimitError}
+                  </p>
+                )}
               </div>
             </div>
             <DialogFooter>
@@ -905,6 +956,22 @@ export function CreditCardsView() {
                 para proyectar el pago del próximo mes. Déjalo vacío para quitar
                 el día de corte.
               </p>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="edit-credit-limit">Cupo total (opcional)</Label>
+              <Input
+                id="edit-credit-limit"
+                inputMode="numeric"
+                value={editCardLimit}
+                onChange={(e) => setEditCardLimit(e.target.value)}
+                placeholder="Ej: 10.000.000"
+                aria-invalid={editCardLimitError ? true : undefined}
+              />
+              {editCardLimitError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {editCardLimitError}
+                </p>
+              )}
             </div>
           </div>
           <DialogFooter>

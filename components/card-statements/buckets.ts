@@ -94,6 +94,7 @@ export function bucketOf(l: ReconciledLine): Bucket | null {
     case 'suspicious':
       return 'alert';
     case 'wrong_card':
+    case 'wrong_payment_method':
       return 'card';
     case 'unregistered':
       return 'missing';
@@ -163,7 +164,8 @@ export function groupLines(r: ReconciliationResult): Groups {
     else if (l.line.type === 'late') g.late.push(l);
     else if (l.verdict === 'bank_fee') g.newFees.push(l);
     else if (l.verdict === 'suspicious') g.suspicious.push(l);
-    else if (l.verdict === 'wrong_card') g.wrongCard.push(l);
+    else if (l.verdict === 'wrong_card' || l.verdict === 'wrong_payment_method')
+      g.wrongCard.push(l);
     else if (l.verdict === 'different_amount') g.differentAmount.push(l);
     else if (l.candidate) g.toConfirm.push(l);
     else g.unregistered.push(l);

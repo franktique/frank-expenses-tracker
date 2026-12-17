@@ -1,0 +1,15 @@
+{
+  "run": 2,
+  "scope": "full",
+  "commit": "ee5f7bd",
+  "status": "red",
+  "parts": [
+    {"name": "lint", "exit": 1, "seconds": 8, "note": "next lint: sin errores propios de la rama; categories-view.tsx tiene 12 errores iguales en main (ya fallaba). prettier --check: 173 archivos con formato fuera de la rama, ya fallaban; de la rama solo categories-view.tsx"},
+    {"name": "types", "exit": 2, "seconds": 3, "note": "tsc: 111 líneas de error TS; 92 en fuentes, idénticas a tsc-baseline.txt de feature 003; 19 en .next/types (generados por Next, fuera de la rama, no están en la línea base). Ninguno en archivos de la rama"},
+    {"name": "unit", "exit": 1, "seconds": 84, "note": "Suites: 30 fallidas, 145 pasan, 175 en total; Tests: 199 fallidos, 2032 pasan, 2231 en total. Reejecutadas las 30 una vez: mismos 199 fallos; expenses/[id]/__tests__/route.test.ts no carga (lib/source-fund-validation eliminado en 84065df en main). Solo credit-card-selector.test.tsx está tocado por la rama (3 líneas de fixture); su fallo es ResizeObserver is not defined en credit-card-selector.tsx, que la rama no modifica"},
+    {"name": "integration", "exit": 1, "seconds": 1, "note": "rutas con sql simulado: 14/14 suites y 158/158 pruebas pasan. Suite de persistencia (tests/integration/*) falla en globalSetup: TEST_DATABASE_URL no definida (O1); no se salta"},
+    {"name": "build", "exit": 0, "seconds": 13, "note": "next build correcto (no valida tipos ni lint: next.config.mjs los ignora)"},
+    {"name": "e2e", "exit": 1, "seconds": 0, "note": "partial: playwright no instalado en node_modules y no declarado en package.json; tests/e2e/ no existe. Instalarlo requiere aprobación (dependencia nueva). Bloqueado por O1"}
+  ],
+  "flaky": []
+}

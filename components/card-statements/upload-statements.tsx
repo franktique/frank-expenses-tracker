@@ -15,7 +15,8 @@ import { formatPesos } from '@/lib/card-statements/format';
 import { cn } from '@/lib/utils';
 import { BANK_LABELS, type Bank } from '@/types/card-statements';
 
-interface UploadResult {
+export interface UploadResult {
+  id: string;
   bank: Bank;
   lastFour: string;
   minimumPayment: number;
@@ -24,12 +25,33 @@ interface UploadResult {
   replaced: boolean;
   month: number;
   year: number;
+  cutoff: string;
+  totalBalance: number;
+  totalBalanceSource: 'printed' | 'computed';
+}
+
+/** El extracto es de otra tarjeta: el archivo y la clave siguen en memoria. */
+export interface CardMismatch {
+  uploadId: number;
+  file: File;
+  password?: string;
+  bank: Bank;
+  lastFour: string;
+  expectedLastFour: string;
+}
+
+export interface UploadOptions {
+  /** Tarjeta a la que debe pertenecer cada extracto; sin ella no se compara. */
+  expectedCardId?: string | null;
+  onMismatch?: (mismatch: CardMismatch) => void;
+  onResult?: (result: UploadResult) => void;
 }
 
 type Phase =
   | { type: 'waiting' }
   | { type: 'reading' }
   | { type: 'ready'; parsed: UploadResult }
+  | { type: 'mismatch' }
   | { type: 'password'; bad: boolean }
   | { type: 'error'; text: string };
 
@@ -41,22 +63,31 @@ interface Upload {
 
 let next = 1;
 
-export function useUploads(onDone: () => void) {
+export function useUploads(onDone: () => void, options: UploadOptions = {}) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const isBusy = useRef(false);
   const finish = useRef(onDone);
   finish.current = onDone;
+  const config = useRef(options);
+  config.current = options;
 
   const put = useCallback((id: number, phase: Phase) => {
     setUploads((xs) => xs.map((x) => (x.id === id ? { ...x, phase } : x)));
   }, []);
 
   const submit = useCallback(
-    async (s: Upload, password?: string): Promise<boolean> => {
+    async (
+      s: Pick<Upload, 'id' | 'file'>,
+      password?: string,
+      confirmCardId?: string
+    ): Promise<boolean> => {
       put(s.id, { type: 'reading' });
       const form = new FormData();
       form.append('file', s.file);
       if (password) form.append('password', password);
+      const { expectedCardId } = config.current;
+      if (expectedCardId) form.append('expectedCardId', expectedCardId);
+      if (confirmCardId) form.append('confirmCardId', confirmCardId);
       try {
         const res = await fetch('/api/card-statements/upload', {
           method: 'POST',
@@ -65,7 +96,20 @@ export function useUploads(onDone: () => void) {
         const body = await res.json().catch(() => ({}));
         if (res.ok) {
           put(s.id, { type: 'ready', parsed: body });
+          config.current.onResult?.(body);
           return true;
+        }
+        if (body.code === 'card_mismatch') {
+          put(s.id, { type: 'mismatch' });
+          config.current.onMismatch?.({
+            uploadId: s.id,
+            file: s.file,
+            password,
+            bank: body.bank,
+            lastFour: body.lastFour,
+            expectedLastFour: body.expectedLastFour,
+          });
+          return false;
         }
         if (body.code === 'needs_password' || body.code === 'wrong_password') {
           put(s.id, { type: 'password', bad: body.code === 'wrong_password' });
@@ -112,6 +156,18 @@ export function useUploads(onDone: () => void) {
     withPassword: async (s: Upload, password: string) => {
       if (await submit(s, password)) finish.current();
     },
+    /** El dueño confirmó: guarda el mismo archivo en esa tarjeta. */
+    associate: async (mismatch: CardMismatch, cardId: string) => {
+      const saved = await submit(
+        { id: mismatch.uploadId, file: mismatch.file },
+        mismatch.password,
+        cardId
+      );
+      if (saved) finish.current();
+    },
+    /** El dueño no confirmó: el archivo se olvida y no se guarda nada. */
+    dismiss: (mismatch: CardMismatch) =>
+      setUploads((xs) => xs.filter((x) => x.id !== mismatch.uploadId)),
     close: () => setUploads([]),
   };
 }
@@ -460,6 +516,9 @@ function UploadRow({ s, uploads }: { s: Upload; uploads: Uploads }) {
       )}
       {phase.type === 'reading' && (
         <span className="text-muted-foreground">Leyendo…</span>
+      )}
+      {phase.type === 'mismatch' && (
+        <span className="text-muted-foreground">Esperando tu respuesta</span>
       )}
       {phase.type === 'error' && (
         <span className="text-red-700 dark:text-red-400">{phase.text}</span>

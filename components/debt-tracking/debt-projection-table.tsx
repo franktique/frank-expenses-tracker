@@ -44,8 +44,11 @@ function formatDate(dateStr: string): string {
 }
 
 export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
-  const [reductionMode, setReductionMode] = useState<ReductionMode>('reducir_plazo');
-  const [extraConfigs, setExtraConfigs] = useState<Record<number, ExtraConfig>>({});
+  const [reductionMode, setReductionMode] =
+    useState<ReductionMode>('reducir_plazo');
+  const [extraConfigs, setExtraConfigs] = useState<Record<number, ExtraConfig>>(
+    {}
+  );
 
   // Build effective extras map: for each period P, use direct entry if present,
   // otherwise find the latest recurring anchor N ≤ P and inherit its amount.
@@ -83,10 +86,12 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
     [debt, effectiveExtras, reductionMode]
   );
 
-  const hasInsurance = (debt.valor_seguro ?? 0) > 0 || projection.summary.insurancePerMonth > 0;
+  const hasInsurance =
+    (debt.valor_seguro ?? 0) > 0 || projection.summary.insurancePerMonth > 0;
 
   const baseCostOfCredit =
-    baseProjection.summary.totalInterest + baseProjection.summary.totalInsurance;
+    baseProjection.summary.totalInterest +
+    baseProjection.summary.totalInsurance;
   const currentCostOfCredit =
     projection.summary.totalInterest + projection.summary.totalInsurance;
   const hasExtras = projection.summary.totalExtraPayments > 0;
@@ -122,14 +127,15 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
     if (direct && direct.amount > 0) return null; // direct entry, not inherited
     for (let n = p - 1; n >= 1; n--) {
       const anchor = extraConfigs[n];
-      if (anchor && anchor.isRecurring && anchor.amount > 0) return anchor.amount;
+      if (anchor && anchor.isRecurring && anchor.amount > 0)
+        return anchor.amount;
     }
     return null;
   }
 
   if (projection.rows.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground py-2">
+      <p className="py-2 text-sm text-muted-foreground">
         Esta deuda no tiene cuotas pendientes.
       </p>
     );
@@ -138,9 +144,9 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
   return (
     <div className="space-y-3">
       {/* Reduction mode toggle */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Abono extra:</span>
-        <div className="flex rounded-md border overflow-hidden text-sm">
+        <div className="flex overflow-hidden rounded-md border text-sm">
           <button
             className={`px-3 py-1 ${
               reductionMode === 'reducir_plazo'
@@ -167,7 +173,7 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
             variant="ghost"
             size="sm"
             onClick={() => setExtraConfigs({})}
-            className="text-xs h-7"
+            className="h-7 text-xs"
           >
             Limpiar abonos
           </Button>
@@ -176,66 +182,100 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
 
       {/* Breakdown info */}
       {hasInsurance && (
-        <div className="text-xs text-muted-foreground bg-muted/40 rounded px-3 py-2">
+        <div className="rounded bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           Cuota base (PMT):{' '}
-          <span className="font-medium">{formatCurrency(projection.summary.baseMonthlyPayment)}</span>
-          {' '}· Seguro:{' '}
-          <span className="font-medium">{formatCurrency(projection.summary.insurancePerMonth)}</span>
-          {' '}· Total cuota:{' '}
           <span className="font-medium">
-            {formatCurrency(projection.summary.baseMonthlyPayment + projection.summary.insurancePerMonth)}
+            {formatCurrency(projection.summary.baseMonthlyPayment)}
+          </span>{' '}
+          · Seguro:{' '}
+          <span className="font-medium">
+            {formatCurrency(projection.summary.insurancePerMonth)}
+          </span>{' '}
+          · Total cuota:{' '}
+          <span className="font-medium">
+            {formatCurrency(
+              projection.summary.baseMonthlyPayment +
+                projection.summary.insurancePerMonth
+            )}
           </span>
         </div>
       )}
 
       {/* Summary cards — row 1: amortization stats */}
-      <div className={`grid gap-2 text-sm ${hasInsurance ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'}`}>
+      <div
+        className={`grid gap-2 text-sm ${hasInsurance ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'}`}
+      >
         <div className="rounded border p-2">
-          <div className="text-muted-foreground text-xs">Cuotas restantes</div>
-          <div className="font-semibold">{projection.summary.totalPayments}</div>
+          <div className="text-xs text-muted-foreground">Cuotas restantes</div>
+          <div className="font-semibold">
+            {projection.summary.totalPayments}
+          </div>
         </div>
         <div className="rounded border p-2">
-          <div className="text-muted-foreground text-xs">Total capital</div>
-          <div className="font-semibold">{formatCurrency(projection.summary.totalPrincipal)}</div>
+          <div className="text-xs text-muted-foreground">Total capital</div>
+          <div className="font-semibold">
+            {formatCurrency(projection.summary.totalPrincipal)}
+          </div>
         </div>
         <div className="rounded border p-2">
-          <div className="text-muted-foreground text-xs">Total intereses</div>
-          <div className="font-semibold text-amber-600">{formatCurrency(projection.summary.totalInterest)}</div>
+          <div className="text-xs text-muted-foreground">Total intereses</div>
+          <div className="font-semibold text-amber-600">
+            {formatCurrency(projection.summary.totalInterest)}
+          </div>
         </div>
         {hasInsurance && (
           <div className="rounded border p-2">
-            <div className="text-muted-foreground text-xs">Total seguros</div>
-            <div className="font-semibold text-purple-600">{formatCurrency(projection.summary.totalInsurance)}</div>
+            <div className="text-xs text-muted-foreground">Total seguros</div>
+            <div className="font-semibold text-purple-600">
+              {formatCurrency(projection.summary.totalInsurance)}
+            </div>
           </div>
         )}
         <div className="rounded border p-2">
-          <div className="text-muted-foreground text-xs">Fecha pago final</div>
-          <div className="font-semibold">{formatDate(projection.summary.payoffDate)}</div>
+          <div className="text-xs text-muted-foreground">Fecha pago final</div>
+          <div className="font-semibold">
+            {formatDate(projection.summary.payoffDate)}
+          </div>
         </div>
       </div>
 
       {/* Summary cards — row 2: cost of credit analysis */}
-      <div className={`grid gap-2 text-sm ${hasExtras ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-1'}`}>
-        <div className="rounded border p-2 border-red-200 dark:border-red-900">
-          <div className="text-muted-foreground text-xs">
+      <div
+        className={`grid gap-2 text-sm ${hasExtras ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-1'}`}
+      >
+        <div className="rounded border border-red-200 p-2 dark:border-red-900">
+          <div className="text-xs text-muted-foreground">
             Costo del crédito{hasExtras ? ' (sin abonos)' : ''}
           </div>
-          <div className="font-semibold text-red-600">{formatCurrency(baseCostOfCredit)}</div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            intereses{hasInsurance ? ' + seguros' : ''} sobre {formatCurrency(debt.saldo_actual)}
+          <div className="font-semibold text-red-600">
+            {formatCurrency(baseCostOfCredit)}
+          </div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            intereses{hasInsurance ? ' + seguros' : ''} sobre{' '}
+            {formatCurrency(debt.saldo_actual)}
           </div>
         </div>
         {hasExtras && (
           <>
-            <div className="rounded border p-2 border-green-300 dark:border-green-800">
-              <div className="text-muted-foreground text-xs">Total abonos extra</div>
-              <div className="font-semibold text-green-600">{formatCurrency(projection.summary.totalExtraPayments)}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">capital adicional adelantado</div>
+            <div className="rounded border border-green-300 p-2 dark:border-green-800">
+              <div className="text-xs text-muted-foreground">
+                Total abonos extra
+              </div>
+              <div className="font-semibold text-green-600">
+                {formatCurrency(projection.summary.totalExtraPayments)}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                capital adicional adelantado
+              </div>
             </div>
-            <div className="rounded border p-2 border-green-300 dark:border-green-800">
-              <div className="text-muted-foreground text-xs">Costo del crédito (con abonos)</div>
-              <div className="font-semibold text-green-700 dark:text-green-400">{formatCurrency(currentCostOfCredit)}</div>
-              <div className="text-xs text-green-600 font-medium mt-0.5">
+            <div className="rounded border border-green-300 p-2 dark:border-green-800">
+              <div className="text-xs text-muted-foreground">
+                Costo del crédito (con abonos)
+              </div>
+              <div className="font-semibold text-green-700 dark:text-green-400">
+                {formatCurrency(currentCostOfCredit)}
+              </div>
+              <div className="mt-0.5 text-xs font-medium text-green-600">
                 Ahorro: {formatCurrency(baseCostOfCredit - currentCostOfCredit)}
               </div>
             </div>
@@ -252,11 +292,15 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
               <TableHead>Fecha</TableHead>
               <TableHead className="text-right">Capital</TableHead>
               <TableHead className="text-right">Intereses</TableHead>
-              {hasInsurance && <TableHead className="text-right">Seguro</TableHead>}
+              {hasInsurance && (
+                <TableHead className="text-right">Seguro</TableHead>
+              )}
               <TableHead className="text-right">Cuota</TableHead>
               <TableHead className="text-right">Saldo</TableHead>
-              <TableHead className="text-right w-48">
-                Abono extra · <RefreshCw className="inline h-3 w-3 text-green-600" /> Recurrente
+              <TableHead className="w-48 text-right">
+                Abono extra ·{' '}
+                <RefreshCw className="inline h-3 w-3 text-green-600" />{' '}
+                Recurrente
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -272,13 +316,15 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
               const rowBg = isInherited
                 ? 'bg-green-50/50 dark:bg-green-950/10'
                 : isDirect
-                ? 'bg-green-50 dark:bg-green-950/20'
-                : '';
+                  ? 'bg-green-50 dark:bg-green-950/20'
+                  : '';
 
               return (
                 <TableRow key={p} className={rowBg}>
                   <TableCell className="text-muted-foreground">{p}</TableCell>
-                  <TableCell className="whitespace-nowrap">{formatDate(row.date)}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {formatDate(row.date)}
+                  </TableCell>
                   <TableCell className="text-right font-mono text-blue-600">
                     {formatCurrency(row.principalPortion)}
                   </TableCell>
@@ -306,7 +352,7 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
                             value={inheritedAmount}
                             className="h-7 w-24 text-right text-sm opacity-60"
                           />
-                          <RefreshCw className="h-3 w-3 text-green-600 shrink-0" />
+                          <RefreshCw className="h-3 w-3 shrink-0 text-green-600" />
                         </>
                       ) : (
                         <>
@@ -322,7 +368,10 @@ export function DebtProjectionTable({ debt }: DebtProjectionTableProps) {
                             placeholder="0"
                           />
                           {isDirect && (
-                            <label className="flex items-center gap-1 cursor-pointer shrink-0" title="Recurrente">
+                            <label
+                              className="flex shrink-0 cursor-pointer items-center gap-1"
+                              title="Recurrente"
+                            >
                               <input
                                 type="checkbox"
                                 checked={isRecurring}

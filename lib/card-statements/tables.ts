@@ -32,9 +32,22 @@ export async function createCardStatementTables(): Promise<void> {
       PRIMARY KEY (statement_id, line_key)
     )
   `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS card_statement_fixes (
+      statement_id UUID NOT NULL
+        REFERENCES card_statements(id) ON DELETE CASCADE,
+      line_key TEXT NOT NULL,
+      fix_type VARCHAR(30) NOT NULL CHECK (fix_type IN ('move_card', 'to_credit', 'amount', 'register', 'delete_duplicate')),
+      expense_id UUID NULL,
+      before JSONB NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (statement_id, line_key)
+    )
+  `;
 }
 
 export async function dropCardStatementTables(): Promise<void> {
+  await sql`DROP TABLE IF EXISTS card_statement_fixes`;
   await sql`DROP TABLE IF EXISTS card_statement_decisions`;
   await sql`DROP TABLE IF EXISTS card_statements`;
 }

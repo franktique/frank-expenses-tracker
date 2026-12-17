@@ -38,12 +38,16 @@ describe('conciliar', () => {
   });
 
   it.each([
-    ['otra tarjeta', { creditCardId: 'c2' }],
-    ['ninguna tarjeta', { creditCardId: null }],
-    ['efectivo', { creditCardId: null, method: 'cash' }],
-  ])('reconoce un gasto puesto en %s', (_n, x) => {
+    ['otra tarjeta', { creditCardId: 'c2' }, 'wrong_card'],
+    ['ninguna tarjeta', { creditCardId: null }, 'wrong_card'],
+    [
+      'efectivo',
+      { creditCardId: null, method: 'cash' },
+      'wrong_payment_method',
+    ],
+  ])('reconoce un gasto puesto en %s', (_n, x, verdict) => {
     const r = one(statement([line()]), [expense(x)]);
-    expect(r.verdict).toBe('wrong_card');
+    expect(r.verdict).toBe(verdict);
     expect(r.expenses).toHaveLength(1);
   });
 
@@ -453,5 +457,87 @@ describe('cobros nuevos del banco', () => {
   it('no pregunta por lo de siempre ni sin extractos anteriores', () => {
     expect(isPending(withPrevious([statement([fee]).lines]))).toBe(false);
     expect(isPending(withPrevious([]))).toBe(false);
+  });
+});
+
+describe('método de pago equivocado', () => {
+  const e = statement([line()]);
+  const confirmed = (g: RegisteredExpense) =>
+    reconcile({
+      statements: [e],
+      expenses: [g],
+      historyStart: '2026-01-01',
+      decisions: [
+        {
+          statementId: e.id,
+          key: pairKey(e.lines[0].key, g.id),
+          decision: 'is_match',
+        },
+      ],
+    }).lines[0];
+
+  it.each([
+    ['efectivo', { method: 'cash', creditCardId: null }],
+    ['débito', { method: 'debit', creditCardId: null }],
+  ])(
+    'un gasto en %s con el mismo nombre no es una tarjeta equivocada',
+    (_n, x) => {
+      const g = expense(x);
+      const l = one(e, [g]);
+      expect(l.verdict).toBe('wrong_payment_method');
+      expect(l.expenses).toEqual([g]);
+      expect(isPending(l)).toBe(true);
+    }
+  );
+
+  it('un gasto a crédito en otra tarjeta sigue siendo tarjeta equivocada', () => {
+    const g = expense({ creditCardId: 'c2' });
+    const l = one(e, [g]);
+    expect(l.verdict).toBe('wrong_card');
+    expect(l.expenses).toEqual([g]);
+    expect(isPending(l)).toBe(true);
+  });
+
+  it('un gasto a crédito sin tarjeta sigue siendo tarjeta equivocada', () => {
+    const g = expense({ creditCardId: null });
+    expect(one(e, [g]).verdict).toBe('wrong_card');
+  });
+
+  it('un par confirmado a crédito en otra tarjeta es tarjeta equivocada', () => {
+    const g = expense({
+      description: 'Gasolina Terpel Centro',
+      store: null,
+      creditCardId: 'c2',
+    });
+    const l = confirmed(g);
+    expect(l.verdict).toBe('wrong_card');
+    expect(l.expenses).toEqual([g]);
+  });
+
+  it('un par confirmado que no es a crédito es método de pago equivocado', () => {
+    const g = expense({
+      description: 'Gasolina Terpel Centro',
+      store: null,
+      method: 'cash',
+      creditCardId: null,
+    });
+    const l = confirmed(g);
+    expect(l.verdict).toBe('wrong_payment_method');
+    expect(l.expenses).toEqual([g]);
+    expect(isPending(l)).toBe(true);
+  });
+
+  it('una decisión sobre la línea la cierra', () => {
+    const g = expense({ method: 'cash', creditCardId: null });
+    const l = reconcile({
+      statements: [e],
+      expenses: [g],
+      historyStart: '2026-01-01',
+      decisions: [
+        { statementId: e.id, key: e.lines[0].key, decision: 'disputed' },
+      ],
+    }).lines[0];
+    expect(l.verdict).toBe('wrong_payment_method');
+    expect(isPending(l)).toBe(false);
   });
 });

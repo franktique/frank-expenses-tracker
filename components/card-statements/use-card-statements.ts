@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBudget } from '@/context/budget-context';
 import type { ExpenseChange, BankExpense } from '@/lib/card-statements/fixes';
 import type {
+  FixType,
   StoredDecision,
   ReconciliationResponse,
 } from '@/types/card-statements';
@@ -16,8 +17,20 @@ export interface ExpenseRequest {
   expense: NewExpense;
 }
 
+/** Un arreglo ya hecho sobre un cobro: qué se cambió y cómo era antes. */
+export interface AppliedFix {
+  statementId: string;
+  key: string;
+  fixType: FixType;
+  expenseId: string | null;
+  /** Lo que el gasto tenía antes; sirve para deshacer. */
+  before: ExpenseChange | null;
+}
+
 export interface CreatedExpenses {
   ids: string[];
+  /** Qué cobro pidió cada gasto nuevo. */
+  created: { line: string; id: string }[];
   /** Cobros que ya quedaron con gasto. */
   ready: string[];
   error: string | null;
@@ -27,6 +40,30 @@ export interface NewExpense extends BankExpense {
   category_id: string;
   period_id: string;
   description: string;
+}
+
+/**
+ * El cuerpo para volver a crear un gasto con los mismos datos que tenía,
+ * incluido su fondo de origen: así el saldo del fondo vuelve a descontarse.
+ */
+export function recreationPayload(row: Record<string, any>) {
+  const present = <T>(v: T | null | undefined) => v ?? undefined;
+  return {
+    category_id: row.category_id,
+    period_id: row.period_id,
+    date: String(row.date).split('T')[0],
+    event: present(row.event),
+    event_id: row.event_id ?? null,
+    payment_method: row.payment_method,
+    description: row.description,
+    amount: Number(row.amount),
+    source_fund_id: present(row.source_fund_id),
+    destination_fund_id: present(row.destination_fund_id),
+    credit_card_id: row.credit_card_id ?? null,
+    pending: Boolean(row.pending),
+    is_verified: row.is_verified ?? true,
+    store_name: row.store_name ?? null,
+  };
 }
 
 const NO_CONNECTION = 'Se cortó la conexión. Intenta otra vez.';
@@ -46,13 +83,23 @@ async function request(url: string, method: string, body?: unknown) {
   return res.json();
 }
 
-export function useCardStatements(periodId: string | null) {
+/** De dónde sale la conciliación: el período activo o un mes de pago. */
+export type StatementsSource = string | { month: number; year: number } | null;
+
+const sourceUrl = (source: StatementsSource) => {
+  if (!source) return '/api/card-statements';
+  if (typeof source === 'string')
+    return `/api/card-statements?period_id=${source}`;
+  return `/api/card-statements?month=${source.month}&year=${source.year}`;
+};
+
+export function useCardStatements(source: StatementsSource) {
   const { refreshData } = useBudget();
   const [data, setData] = useState<ReconciliationResponse | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const turn = useRef(0);
   const hasData = useRef(false);
-  const dataUrl = `/api/card-statements${periodId ? `?period_id=${periodId}` : ''}`;
+  const dataUrl = sourceUrl(source);
 
   const reload = useCallback(async () => {
     const mine = ++turn.current;
@@ -110,7 +157,12 @@ export function useCardStatements(periodId: string | null) {
      */
     createExpenses: (requests: ExpenseRequest[]) =>
       withExpenses(async () => {
-        const done: CreatedExpenses = { ids: [], ready: [], error: null };
+        const done: CreatedExpenses = {
+          ids: [],
+          created: [],
+          ready: [],
+          error: null,
+        };
         try {
           const now: ReconciliationResponse = await request(dataUrl, 'GET');
           for (const { line, expense } of requests) {
@@ -120,9 +172,11 @@ export function useCardStatements(periodId: string | null) {
                 l.expenses.length > 0
             );
             if (!already) {
-              done.ids.push(
-                (await request('/api/expenses', 'POST', expense)).id
-              );
+              const id: string = (
+                await request('/api/expenses', 'POST', expense)
+              ).id;
+              done.ids.push(id);
+              done.created.push({ line, id });
             }
             done.ready.push(line);
           }
@@ -130,6 +184,40 @@ export function useCardStatements(periodId: string | null) {
           done.error = (e as Error).message;
         }
         return done;
+      }),
+    /** Cambia el gasto y anota el arreglo, en ese orden. */
+    applyFix: (fix: AppliedFix, change: ExpenseChange | null): Promise<void> =>
+      withExpenses(async () => {
+        if (change && fix.expenseId) {
+          await request(`/api/expenses/${fix.expenseId}`, 'PUT', change);
+        }
+        await request('/api/card-statements/fixes', 'POST', fix);
+      }),
+    /** Deja el gasto como estaba y borra la anotación, en ese orden. */
+    undoFix: (fix: AppliedFix): Promise<void> =>
+      withExpenses(async () => {
+        if (fix.before && fix.expenseId) {
+          await request(`/api/expenses/${fix.expenseId}`, 'PUT', fix.before);
+        }
+        await request('/api/card-statements/fixes', 'DELETE', {
+          statementId: fix.statementId,
+          key: fix.key,
+        });
+      }),
+    /**
+     * Borra el gasto y devuelve cómo traerlo de vuelta: lo crea de nuevo por
+     * la ruta de gastos con sus mismos datos, y los saldos de los fondos
+     * quedan como estaban.
+     */
+    removeExpense: (id: string): Promise<() => Promise<void>> =>
+      withExpenses(async () => {
+        const row = await request(`/api/expenses/${id}`, 'GET');
+        await request(`/api/expenses/${id}`, 'DELETE');
+        const payload = recreationPayload(row);
+        return () =>
+          withExpenses(async () => {
+            await request('/api/expenses', 'POST', payload);
+          });
       }),
     deleteExpenses: (ids: string[]) =>
       withExpenses(async () => {

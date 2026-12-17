@@ -3,6 +3,7 @@ import {
   paymentMonthOf,
   parseColombianAmount,
   parseEnglishAmount,
+  toCents,
 } from '../format';
 import { ReadError, readStatement } from '../readers';
 import { groupRows, type Cell, type Page } from '../text-layout';
@@ -353,5 +354,150 @@ describe('a qué tarjeta y categoría corresponde', () => {
       ])
     ).toBe('1');
     expect(paymentCategory(e, [{ id: '1', name: 'Numismática' }])).toBeNull();
+  });
+});
+
+/** Agrega renglones a la carátula (primera página) de un extracto. */
+const withCover = (pages: Page[], rows: string): Page[] => [
+  [...pages[0], ...page(rows)],
+  ...pages.slice(1),
+];
+
+const balanceOf = (e: ReturnType<typeof readStatement>) => ({
+  totalBalance: e.totalBalance,
+  totalBalanceSource: e.totalBalanceSource,
+});
+
+describe('saldo total de Davivienda', () => {
+  // Pago mínimo $83.300 + saldo diferido de Librería Faro $70.000.
+  const FALLBACK = 153_300;
+
+  it('usa el saldo total impreso', () => {
+    const e = readStatement(
+      withCover(DAVIVIENDA('INMEDIATO'), '520 | 50:Saldo total | 250:$153,300')
+    );
+    expect(balanceOf(e)).toEqual({
+      totalBalance: FALLBACK,
+      totalBalanceSource: 'printed',
+    });
+    expect(e.sumChecks).toEqual([
+      ...readStatement(DAVIVIENDA('INMEDIATO')).sumChecks,
+      {
+        name: 'Saldo total',
+        computed: toCents(FALLBACK),
+        printed: toCents(FALLBACK),
+        matches: true,
+      },
+    ]);
+  });
+
+  it('avisa cuando el saldo impreso no coincide con el calculado', () => {
+    const e = readStatement(
+      withCover(DAVIVIENDA('INMEDIATO'), '520 | 50:Saldo total | 250:$500,000')
+    );
+    expect(balanceOf(e)).toEqual({
+      totalBalance: 500_000,
+      totalBalanceSource: 'printed',
+    });
+    expect(e.sumChecks.find((c) => c.name === 'Saldo total')).toEqual({
+      name: 'Saldo total',
+      computed: toCents(FALLBACK),
+      printed: toCents(500_000),
+      matches: false,
+    });
+  });
+
+  it('calcula el saldo cuando el banco no lo imprime', () => {
+    const e = readStatement(DAVIVIENDA('INMEDIATO'));
+    expect(balanceOf(e)).toEqual({
+      totalBalance: FALLBACK,
+      totalBalanceSource: 'computed',
+    });
+    expect(e.sumChecks.map((c) => c.name)).toEqual([
+      'Compras y cuotas del mes',
+      'Intereses y cargos',
+      'Pago mínimo',
+    ]);
+  });
+
+  it('parte del pago mínimo impreso aunque las líneas no sumen', () => {
+    const e = readStatement(
+      withRow(
+        DAVIVIENDA('INMEDIATO'),
+        '620 | 50:19Nov2026 | 120:SEGURO | 250:00000003 | 300:$4,000'
+      )
+    );
+    expect(e.minimumPayment).toBe(83_300);
+    expect(balanceOf(e)).toEqual({
+      totalBalance: FALLBACK,
+      totalBalanceSource: 'computed',
+    });
+    expect(e.sumChecks.find((c) => c.name === 'Pago mínimo')).toEqual({
+      name: 'Pago mínimo',
+      computed: toCents(87_300),
+      printed: toCents(83_300),
+      matches: false,
+    });
+  });
+});
+
+describe('saldo total de Falabella', () => {
+  // Pago mínimo $96.500 + saldo diferido de Librería Faro $70.000 y del avance $20.000.
+  const FALLBACK = 186_500;
+
+  it('lee el saldo total de la caja de la carátula', () => {
+    const e = readStatement(
+      withCover(FALABELLA(), '580 | 50:+Saldo total: | 250:$ 186.500,00')
+    );
+    expect(balanceOf(e)).toEqual({
+      totalBalance: FALLBACK,
+      totalBalanceSource: 'printed',
+    });
+    expect(e.sumChecks.find((c) => c.name === 'Saldo total')).toEqual({
+      name: 'Saldo total',
+      computed: toCents(FALLBACK),
+      printed: toCents(FALLBACK),
+      matches: true,
+    });
+  });
+
+  it('lee el saldo total del texto de la carátula', () => {
+    const e = readStatement(
+      withCover(FALABELLA(), '580 | 50:Saldo total a la fecha: $ 300.000,00')
+    );
+    expect(balanceOf(e)).toEqual({
+      totalBalance: 300_000,
+      totalBalanceSource: 'printed',
+    });
+    expect(e.sumChecks.find((c) => c.name === 'Saldo total')).toEqual({
+      name: 'Saldo total',
+      computed: toCents(FALLBACK),
+      printed: toCents(300_000),
+      matches: false,
+    });
+  });
+
+  it('calcula el saldo cuando el banco no lo imprime', () => {
+    const e = readStatement(FALABELLA());
+    expect(balanceOf(e)).toEqual({
+      totalBalance: FALLBACK,
+      totalBalanceSource: 'computed',
+    });
+    expect(e.sumChecks.map((c) => c.name)).toEqual([
+      'Compras y cuotas del mes',
+      'Seguros',
+      'Pago mínimo',
+    ]);
+  });
+});
+
+describe('saldo total de Nu', () => {
+  it('suma el pago mínimo y la deuda restante', () => {
+    const e = readStatement([page(NU_COVER('$60.500,00')), page(NU_ENTRIES)]);
+    expect(e.minimumPayment).toBe(60_500);
+    expect(balanceOf(e)).toEqual({
+      totalBalance: 150_500,
+      totalBalanceSource: 'computed',
+    });
   });
 });

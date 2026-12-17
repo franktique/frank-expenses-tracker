@@ -164,6 +164,7 @@ npm run dev
 Requisitos previos:
 
 - `TEST_DATABASE_URL` en `.env.local`, apuntando a una rama de Neon dedicada a pruebas (nunca datos reales). La suite de persistencia y las pruebas de navegador fallan, no se saltan, si falta o si apunta a la misma base que `DATABASE_URL_NEW`.
+- Las pruebas de persistencia de los extractos (`tests/integration/credit-card-statements/`) usan la misma `TEST_DATABASE_URL` y llaman a las rutas, nunca a la base de datos real.
 - Playwright instalado: `pnpm exec playwright install chromium`.
 - Detener `pnpm dev` antes de `pnpm test:e2e`: ambos comparten la carpeta `.next/`.
 
@@ -263,6 +264,8 @@ Abre `/simular-ingresos` para ver la lista, editar y comparar. No hay semillas a
 ### Debt Tracking (`/seguimiento-deudas`)
 
 - Track debt obligations and payment progress
+- Per-card credit limit (`Cupo`), current balance and available limit (limit minus balance)
+- Per-card statement panel (`Extractos (N)`): upload one PDF statement per card and period, then review three tabs — `Detalle de pago` (what to pay for each statement), `Gastos y presupuesto` (the statement compared with the previous period's expenses and the budgeted payment) and `Auditoría` (charges recorded on the wrong card, with the wrong payment method, with a different amount, or not recorded, each with a fix you can undo)
 
 ### Groupers & Studies (`/agrupadores`, `/estudios`)
 
@@ -290,6 +293,8 @@ There is no migration runner. Each schema change is exposed as a one-off, idempo
 ```bash
 curl -X POST http://localhost:3000/api/setup-db          # initial schema
 curl -X POST http://localhost:3000/api/migrate-fondos     # example feature migration
+curl -X POST http://localhost:3000/api/migrate-credit-card-limit  # `credit_limit` column on credit cards
+curl -X POST http://localhost:3000/api/migrate-card-statements    # statements, decisions and audit fixes tables
 ```
 
 ## Contributing

@@ -25,6 +25,8 @@ export interface CreditCard {
   last_four_digits: string;
   is_active: boolean;
   cutoff_day: number | null;
+  /** Cupo total en pesos enteros; null si no se ha registrado. */
+  credit_limit: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -46,6 +48,12 @@ export const CreditCardSchema = z.object({
     .int('El día de corte debe ser un número entero')
     .min(1, 'El día de corte debe estar entre 1 y 31')
     .max(31, 'El día de corte debe estar entre 1 y 31')
+    .nullable(),
+  credit_limit: z
+    .number({ invalid_type_error: 'El cupo debe ser un número entero' })
+    .int('El cupo debe ser un número entero')
+    .min(0, 'El cupo no puede ser negativo')
+    .max(Number.MAX_SAFE_INTEGER)
     .nullable(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -69,6 +77,13 @@ export const CreateCreditCardSchema = z.object({
     .max(31, 'El día de corte debe estar entre 1 y 31')
     .nullable()
     .optional(),
+  credit_limit: z
+    .number({ invalid_type_error: 'El cupo debe ser un número entero' })
+    .int('El cupo debe ser un número entero')
+    .min(0, 'El cupo no puede ser negativo')
+    .max(Number.MAX_SAFE_INTEGER)
+    .nullable()
+    .optional(),
 });
 
 // Credit Card update schema (for API requests)
@@ -89,6 +104,13 @@ export const UpdateCreditCardSchema = z.object({
     .int('El día de corte debe ser un número entero')
     .min(1, 'El día de corte debe estar entre 1 y 31')
     .max(31, 'El día de corte debe estar entre 1 y 31')
+    .nullable()
+    .optional(),
+  credit_limit: z
+    .number({ invalid_type_error: 'El cupo debe ser un número entero' })
+    .int('El cupo debe ser un número entero')
+    .min(0, 'El cupo no puede ser negativo')
+    .max(Number.MAX_SAFE_INTEGER)
     .nullable()
     .optional(),
 });

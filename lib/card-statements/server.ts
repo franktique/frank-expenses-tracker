@@ -9,15 +9,18 @@ import type {
   CardBudget,
   ReconciliationResponse,
   AppCard,
+  FixType,
 } from '@/types/card-statements';
 import { reconcile } from './matching';
 import { paymentMonthOf, addDays } from './format';
 import { similarity } from './similarity';
 import { paymentCategory, cardsOf } from './links';
+import { totalBalanceOf } from './balance';
+import { isMissingTable } from './tables';
 
 const MARGIN_DAYS = 15;
 
-async function loadCards(): Promise<AppCard[]> {
+export async function loadCards(): Promise<AppCard[]> {
   const rows = await sql`
     SELECT id, bank_name, last_four_digits, is_active
     FROM credit_cards ORDER BY bank_name, last_four_digits
@@ -30,12 +33,13 @@ async function loadCards(): Promise<AppCard[]> {
   }));
 }
 
-function toStatement(row: any, cards: AppCard[]): StoredStatement {
+export function toStatement(row: any, cards: AppCard[]): StoredStatement {
   const data = row.data as ParsedStatement;
   const sameCards = cardsOf(data, cards).map((t) => t.id);
   const chosen: string | null = row.credit_card_id ?? sameCards[0] ?? null;
   return {
     ...data,
+    ...totalBalanceOf(data),
     id: row.id,
     creditCardId: chosen,
     // Si el dueño eligió otra tarjeta, su elección manda.
@@ -48,7 +52,9 @@ function toStatement(row: any, cards: AppCard[]): StoredStatement {
 
 /** Guarda o reemplaza el extracto de esa tarjeta y ese corte. */
 export async function saveStatement(
-  parsed: ParsedStatement
+  parsed: ParsedStatement,
+  /** Tarjeta que el dueño confirmó a mano; manda sobre la que se adivina. */
+  confirmedCardId: string | null = null
 ): Promise<{ id: string; replaced: boolean; month: number; year: number }> {
   const { month, year } = paymentMonthOf(parsed.dueDate, parsed.cutoff);
   const card = cardsOf(parsed, await loadCards())[0]?.id ?? null;
@@ -75,12 +81,14 @@ export async function saveStatement(
       (bank, last_four_digits, cutoff_date, payment_month, payment_year, credit_card_id, payment_category_id, data)
     VALUES
       (${parsed.bank}, ${parsed.lastFour}, ${parsed.cutoff}, ${month}, ${year},
-       ${prior?.credit_card_id ?? card}, ${category}, ${data}::jsonb)
+       ${confirmedCardId ?? prior?.credit_card_id ?? card}, ${category}, ${data}::jsonb)
     ON CONFLICT (bank, last_four_digits, cutoff_date) DO UPDATE SET
       data = EXCLUDED.data,
       payment_month = EXCLUDED.payment_month,
       payment_year = EXCLUDED.payment_year,
-      credit_card_id = COALESCE(card_statements.credit_card_id, EXCLUDED.credit_card_id),
+      credit_card_id = CASE WHEN ${confirmedCardId !== null}::boolean
+        THEN EXCLUDED.credit_card_id
+        ELSE COALESCE(card_statements.credit_card_id, EXCLUDED.credit_card_id) END,
       payment_category_id = COALESCE(card_statements.payment_category_id, EXCLUDED.payment_category_id),
       updated_at = NOW()
     RETURNING id
@@ -88,7 +96,36 @@ export async function saveStatement(
   return { id: row.id, replaced: Boolean(existing), month, year };
 }
 
+/** La conciliación del período activo; sin período, solo lista los meses con extractos. */
 export async function loadReconciliation(
+  period: PeriodRow | null
+): Promise<ReconciliationResponse> {
+  return loadMonthReconciliation(
+    {
+      month: period ? Number(period.month) : -1,
+      year: period ? Number(period.year) : -1,
+    },
+    period
+  );
+}
+
+/** El período de ese mes (0-11) y año, o null si no existe. */
+export async function findPeriodByMonth(
+  month: number,
+  year: number
+): Promise<PeriodRow | null> {
+  const [period] = await sql`
+    SELECT * FROM periods WHERE month = ${month} AND year = ${year} LIMIT 1
+  `;
+  return (period as PeriodRow) || null;
+}
+
+/**
+ * Concilia los extractos que se pagan en ese mes. El período solo aporta el
+ * presupuesto: sin él se concilia igual y `budgets` queda vacío.
+ */
+export async function loadMonthReconciliation(
+  { month, year }: { month: number; year: number },
   period: PeriodRow | null
 ): Promise<ReconciliationResponse> {
   const cards = await loadCards();
@@ -97,8 +134,6 @@ export async function loadReconciliation(
     FROM card_statements
     GROUP BY payment_month, payment_year ORDER BY payment_year DESC, payment_month DESC
   `;
-  const month = period ? Number(period.month) : -1;
-  const year = period ? Number(period.year) : -1;
   const otherMonths = months
     .map((m: any) => ({
       month: m.payment_month,
@@ -117,15 +152,23 @@ export async function loadReconciliation(
     toStatement(f, cards)
   );
   const base: ReconciliationResponse = {
-    period: period ? { id: period.id, name: period.name, month, year } : null,
+    period: period
+      ? {
+          id: period.id,
+          name: period.name,
+          month: Number(period.month),
+          year: Number(period.year),
+        }
+      : null,
     statements,
     result: { lines: [], leftovers: [] },
     cards,
     budgets: {},
     suggestions: {},
     otherMonths,
+    fixes: {},
   };
-  if (!period || !statements.length) return base;
+  if (!statements.length) return base;
 
   const dates = statements.flatMap((e) => [
     e.start,
@@ -176,6 +219,19 @@ export async function loadReconciliation(
       .map((e) => row(e.id));
   });
 
+  // Sin la tabla (migración sin repetir) la conciliación sigue como antes.
+  const fixRows = await sql`
+    SELECT statement_id, line_key, fix_type FROM card_statement_fixes
+    WHERE statement_id = ANY(${ids}::uuid[])
+  `.catch((error: unknown) => {
+    if (isMissingTable(error)) return [];
+    throw error;
+  });
+  const fixes: Record<string, FixType> = {};
+  for (const f of fixRows) {
+    fixes[`${f.statement_id}#${f.line_key}`] = f.fix_type as FixType;
+  }
+
   const result = reconcile({
     statements,
     expenses,
@@ -187,7 +243,8 @@ export async function loadReconciliation(
   return {
     ...base,
     result,
-    budgets: await loadBudgets(period.id, statements),
+    fixes,
+    budgets: period ? await loadBudgets(period.id, statements) : {},
     suggestions: suggest(result.lines, expenses, statements),
   };
 }

@@ -77,6 +77,7 @@ const database = (b: Base) =>
       return b.decisions ?? [];
     if (text.includes('SELECT data FROM card_statements'))
       return b.previous ?? [];
+    if (text.includes('card_statement_fixes')) return [];
     if (text.includes('FROM card_statements')) return b.statements ?? [];
     if (text.includes('AS start')) return [{ start: '2026-01-01' }];
     if (text.includes('FROM budgets')) return [{ total: '300000' }];
@@ -119,7 +120,15 @@ describe('guardar un extracto', () => {
       'c1',
       'k7',
       JSON.stringify(data),
+      false,
     ]);
+  });
+
+  it('la tarjeta confirmada por el dueño manda sobre la recordada', async () => {
+    saving({ prior: { payment_category_id: 'k9', credit_card_id: 'c9' } });
+    await saveStatement(parsed(), 'c5');
+    const values = callWith('INSERT INTO')?.values;
+    expect([values?.[5], values?.[6], values?.[8]]).toEqual(['c5', 'k9', true]);
   });
 
   it('recuerda la tarjeta y la categoría que elegiste el mes pasado', async () => {
@@ -275,6 +284,128 @@ describe('cargar la conciliación', () => {
           installment: 2,
         })
       ).toBeNull();
+    });
+  });
+});
+
+describe('la conciliación de un período no cambia', () => {
+  /** Quita lo que se agregó después: el saldo total y las correcciones. */
+  const sinAgregados = (r: object) => {
+    const { fixes: _fixes, ...rest } = r as {
+      fixes?: unknown;
+      statements: object[];
+    };
+    return {
+      ...rest,
+      statements: rest.statements.map((e) => {
+        const {
+          totalBalance: _balance,
+          totalBalanceSource: _source,
+          ...kept
+        } = e as Record<string, unknown>;
+        return kept;
+      }),
+    };
+  };
+
+  it('devuelve el mismo resultado con un extracto, su gasto y su categoría de pago', async () => {
+    database({
+      statements: [row({ payment_category_id: 'k2' })],
+      expenses: [expenseRow()],
+      months: [
+        { payment_month: 11, payment_year: 2026, count: 1 },
+        { payment_month: 10, payment_year: 2026, count: 2 },
+      ],
+    });
+    const lineOfStatement = {
+      type: 'purchase',
+      date: '2026-11-10',
+      description: 'Panadería Aurora',
+      installment: 1,
+      installments: 1,
+      principal: 50_000,
+      interest: 0,
+      commission: 0,
+      balance: 0,
+      rate: 2,
+      amount: 50_000,
+      key: 'purchase|2026-11-10|panadería aurora|50000',
+    };
+
+    const r = await loadReconciliation(period);
+
+    expect(sinAgregados(r)).toEqual({
+      period: { id: 'p1', name: 'Diciembre 2026', month: 11, year: 2026 },
+      statements: [
+        {
+          id: 's1',
+          bank: 'nu',
+          holder: 'Persona Prueba',
+          lastFour: '1111',
+          numbers: ['1111'],
+          start: '2026-10-20',
+          cutoff: '2026-11-19',
+          dueDate: '2026-12-09',
+          minimumPayment: 0,
+          totalPayment: 0,
+          status: null,
+          sumChecks: [],
+          foreignSections: [],
+          creditCardId: 'c1',
+          cardIds: ['c1'],
+          paymentCategoryId: 'k2',
+          paymentMonth: 11,
+          paymentYear: 2026,
+          lines: [lineOfStatement],
+        },
+      ],
+      result: {
+        lines: [
+          {
+            statementId: 's1',
+            line: lineOfStatement,
+            amountDue: 50_000,
+            expenses: [
+              {
+                id: 'g1',
+                date: '2026-11-10',
+                description: 'Panadería Aurora',
+                store: null,
+                amount: 50_000,
+                method: 'credit',
+                creditCardId: 'c1',
+                categoryId: 'k1',
+                category: 'Mercado',
+                period: 'Noviembre 2026',
+                isPending: false,
+              },
+            ],
+            candidate: null,
+            amountOnly: false,
+            alerts: [],
+            decision: null,
+            verdict: 'matches',
+          },
+        ],
+        leftovers: [],
+      },
+      cards: [{ id: 'c1', bank: 'Nu', lastFour: '1111', active: true }],
+      budgets: { k2: { expected: 300_000, paid: 120_000 } },
+      suggestions: {},
+      otherMonths: [{ month: 10, year: 2026, count: 2 }],
+    });
+  });
+
+  it('sin extractos devuelve la respuesta vacía de siempre', async () => {
+    database({});
+    expect(sinAgregados(await loadReconciliation(period))).toEqual({
+      period: { id: 'p1', name: 'Diciembre 2026', month: 11, year: 2026 },
+      statements: [],
+      result: { lines: [], leftovers: [] },
+      cards: [{ id: 'c1', bank: 'Nu', lastFour: '1111', active: true }],
+      budgets: {},
+      suggestions: {},
+      otherMonths: [],
     });
   });
 });

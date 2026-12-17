@@ -41,6 +41,8 @@ export const statement = (
   dueDate: '2026-12-09',
   minimumPayment: 0,
   totalPayment: 0,
+  totalBalance: 0,
+  totalBalanceSource: 'computed',
   status: null,
   sumChecks: [],
   foreignSections: [],

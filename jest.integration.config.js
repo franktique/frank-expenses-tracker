@@ -8,7 +8,10 @@ const createJestConfig = nextJest({
 // The jsdom-only `jest.setup.js` is deliberately not loaded.
 const integrationJestConfig = {
   testEnvironment: 'node',
-  roots: ['<rootDir>/tests/integration/business-projections'],
+  roots: [
+    '<rootDir>/tests/integration/business-projections',
+    '<rootDir>/tests/integration/credit-card-statements',
+  ],
   testMatch: ['**/*.int.test.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',

@@ -79,6 +79,10 @@ export interface ParsedStatement {
   dueDate: string | null;
   minimumPayment: number;
   totalPayment: number;
+  /** Deuda total de la tarjeta al corte. */
+  totalBalance: number;
+  /** `printed` si el banco la imprime; `computed` si se calculó. */
+  totalBalanceSource: 'printed' | 'computed';
   status: string | null;
   lines: StatementLine[];
   sumChecks: SumCheck[];
@@ -112,6 +116,7 @@ export interface RegisteredExpense {
 export type Verdict =
   | 'matches'
   | 'wrong_card'
+  | 'wrong_payment_method'
   | 'different_amount'
   | 'unregistered'
   | 'suspicious'
@@ -119,6 +124,15 @@ export type Verdict =
   | 'no_history'
   | 'payment'
   | 'refund';
+
+export type FixType =
+  | 'move_card'
+  | 'to_credit'
+  | 'amount'
+  | 'register'
+  | 'delete_duplicate';
+
+export type AuditState = 'pending' | 'resolved' | 'ignored' | 'to_claim' | 'ok';
 
 export type AlertType =
   | 'double_charge'
@@ -200,6 +214,8 @@ export interface ReconciliationResponse {
   budgets: Record<string, CardBudget>;
   /** `${extractoId}#${key}` -> categoría probable del gasto. */
   suggestions: Record<string, string>;
+  /** `${extractoId}#${key}` -> arreglo que la app ya aplicó. */
+  fixes: Record<string, FixType>;
   /** Otros meses de pago que ya tienen extractos. */
   otherMonths: { month: number; year: number; count: number }[];
 }

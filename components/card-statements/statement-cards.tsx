@@ -39,6 +39,7 @@ import {
 } from '@/types/card-statements';
 import type { Category } from '@/types/funds';
 import { dueLabel } from './due-label';
+import { PaymentCategorySelect } from './payment-category-select';
 
 interface Props {
   data: ReconciliationResponse;
@@ -252,29 +253,12 @@ function StatementCard({
 
         <div className="space-y-1">
           {(needsCategory || changing) && (
-            <>
-              <label
-                className="text-muted-foreground"
-                htmlFor={`categoria-${e.id}`}
-              >
-                Se paga con la categoría
-              </label>
-              <Select
-                value={e.paymentCategoryId ?? ''}
-                onValueChange={(v) => onLink(e.id, { paymentCategoryId: v })}
-              >
-                <SelectTrigger id={`categoria-${e.id}`} className="h-11">
-                  <SelectValue placeholder="Elige la categoría" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
+            <PaymentCategorySelect
+              id={`categoria-${e.id}`}
+              value={e.paymentCategoryId}
+              categories={categories}
+              onChange={(v) => onLink(e.id, { paymentCategoryId: v })}
+            />
           )}
           {budget && (
             <p className="tabular-nums">

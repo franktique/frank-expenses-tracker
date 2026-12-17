@@ -14,6 +14,42 @@ faltan por registrar y cuáles hay que preguntarle al banco.
 
 Subir otra vez el mismo extracto lo reemplaza y conserva lo ya marcado.
 
+## Desde Seguimiento de deudas
+
+`/seguimiento-deudas` abre el mismo trabajo por tarjeta: el botón
+`Extractos (N)` de cada tarjeta abre un panel con el extracto elegido y tres
+pestañas.
+
+- **Detalle de pago**: lo que se debe pagar en ese extracto, con el saldo
+  total (impreso o calculado) frente al cupo de la tarjeta.
+- **Gastos y presupuesto**: el extracto frente a los gastos del período
+  anterior y al pago presupuestado.
+- **Auditoría**: los cobros que no cuadran, con el arreglo de cada uno y
+  `Deshacer`.
+
+El cupo se guarda en `credit_cards.credit_limit` (`POST /api/migrate-credit-card-limit`);
+el cupo disponible es el cupo menos el saldo.
+
+## Auditoría
+
+Además de los veredictos de abajo, la auditoría usa `wrong_payment_method`:
+el gasto tiene el mismo valor que el cobro y la tarjeta correcta, pero se
+registró como efectivo o débito. Su arreglo lo pasa a crédito con esa tarjeta.
+
+Cada arreglo cambia el gasto por las rutas de gastos de siempre y, después,
+anota el arreglo en `card_statement_fixes` (extracto, cobro, tipo de arreglo
+y cómo estaba el gasto). Esa anotación hace que el cobro cuente como
+`Resuelta` y permite `Deshacer`: devuelve el gasto a como estaba y borra la
+anotación. Registrar un gasto que faltaba no toca ningún fondo.
+
+`Borrar el repetido` también se puede deshacer: vuelve a crear el gasto por
+`POST /api/expenses` con los mismos datos, incluido su fondo de origen, y el
+saldo del fondo queda como estaba.
+
+Los extractos se concilian por mes y año de pago, no solo por el período
+activo (`GET /api/card-statements?month=&year=`). Un arreglo hecho en
+`/conciliacion` cuenta como resuelto en el panel, y al revés.
+
 ## Cómo decide
 
 Cada línea del extracto recibe un solo veredicto (`lib/card-statements/matching.ts`),
@@ -71,6 +107,8 @@ pnpm test card-statements
   bancos no imprimen lo que haría falta.
 - No lee extractos escaneados, en dólares ni de otros bancos.
 - Reconoce la tarjeta por sus últimos 4 dígitos; si no está, pide elegirla.
+- `Deshacer` de `Borrar el repetido` crea un gasto nuevo: tiene otro
+  identificador que el borrado.
 - No revisa créditos ni cuentas de ahorro que vengan en el mismo PDF.
 
 ## Quitar

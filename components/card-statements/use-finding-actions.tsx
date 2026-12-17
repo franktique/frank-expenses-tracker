@@ -404,7 +404,7 @@ export function useFindingActions(
             <AlertDialogTitle>¿Borrar el gasto repetido?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleting &&
-                `"${deleting.expense.description}" del ${shortDate(deleting.expense.date, true)} por ${formatPesos(deleting.expense.amount)}. Queda "${deleting.twin?.description}" del ${shortDate(deleting.twin?.date ?? deleting.expense.date, true)}. Esto no se puede deshacer.`}
+                `"${deleting.expense.description}" del ${shortDate(deleting.expense.date, true)} por ${formatPesos(deleting.expense.amount)}. Queda "${deleting.twin?.description}" del ${shortDate(deleting.twin?.date ?? deleting.expense.date, true)}. Podrás deshacerlo.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -415,8 +415,8 @@ export function useFindingActions(
                 const s = deleting;
                 if (!s) return;
                 attempt(s.key, async () => {
-                  await c.deleteExpenses([s.expense.id]);
-                  toast({ title: 'Gasto borrado' });
+                  const restore = await c.removeExpense(s.expense.id);
+                  toast({ title: 'Gasto borrado', action: undo(restore) });
                 });
               }}
             >

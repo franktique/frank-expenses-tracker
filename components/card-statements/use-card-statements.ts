@@ -42,6 +42,30 @@ export interface NewExpense extends BankExpense {
   description: string;
 }
 
+/**
+ * El cuerpo para volver a crear un gasto con los mismos datos que tenía,
+ * incluido su fondo de origen: así el saldo del fondo vuelve a descontarse.
+ */
+export function recreationPayload(row: Record<string, any>) {
+  const present = <T>(v: T | null | undefined) => v ?? undefined;
+  return {
+    category_id: row.category_id,
+    period_id: row.period_id,
+    date: String(row.date).split('T')[0],
+    event: present(row.event),
+    event_id: row.event_id ?? null,
+    payment_method: row.payment_method,
+    description: row.description,
+    amount: Number(row.amount),
+    source_fund_id: present(row.source_fund_id),
+    destination_fund_id: present(row.destination_fund_id),
+    credit_card_id: row.credit_card_id ?? null,
+    pending: Boolean(row.pending),
+    is_verified: row.is_verified ?? true,
+    store_name: row.store_name ?? null,
+  };
+}
+
 const NO_CONNECTION = 'Se cortó la conexión. Intenta otra vez.';
 
 async function request(url: string, method: string, body?: unknown) {
@@ -179,6 +203,21 @@ export function useCardStatements(source: StatementsSource) {
           statementId: fix.statementId,
           key: fix.key,
         });
+      }),
+    /**
+     * Borra el gasto y devuelve cómo traerlo de vuelta: lo crea de nuevo por
+     * la ruta de gastos con sus mismos datos, y los saldos de los fondos
+     * quedan como estaban.
+     */
+    removeExpense: (id: string): Promise<() => Promise<void>> =>
+      withExpenses(async () => {
+        const row = await request(`/api/expenses/${id}`, 'GET');
+        await request(`/api/expenses/${id}`, 'DELETE');
+        const payload = recreationPayload(row);
+        return () =>
+          withExpenses(async () => {
+            await request('/api/expenses', 'POST', payload);
+          });
       }),
     deleteExpenses: (ids: string[]) =>
       withExpenses(async () => {

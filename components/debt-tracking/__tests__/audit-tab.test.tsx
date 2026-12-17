@@ -475,4 +475,89 @@ describe('AuditTab', () => {
     expect(screen.getByText('Registrados sin cobro 1')).toBeVisible();
     expect(screen.getByText('Repetidos 1')).toBeVisible();
   });
+  it('deletes the repeated expense and Deshacer creates it again with the same data', async () => {
+    const bakery = line({ description: 'Panadería Aurora', amount: 70_000 });
+    db = build(
+      [
+        ...registered(),
+        expense({
+          id: 'g-p1',
+          description: 'Panadería Aurora',
+          amount: 70_000,
+        }),
+        expense({
+          id: 'g-p2',
+          description: 'Panadería Aurora',
+          amount: 70_000,
+          date: '2026-11-11',
+        }),
+      ],
+      [],
+      {},
+      [{ ...nu, lines: [...nu.lines, ...statement([bakery]).lines] }]
+    );
+    const stored = {
+      id: 'g-p2',
+      category_id: 'cat-food',
+      period_id: 'p-nov',
+      date: '2026-11-11T00:00:00.000Z',
+      event: null,
+      event_id: null,
+      payment_method: 'credit',
+      description: 'Panadería Aurora',
+      amount: '70000.00',
+      source_fund_id: 'fund-1',
+      destination_fund_id: null,
+      credit_card_id: 'c1',
+      pending: false,
+      is_verified: true,
+      store_name: null,
+    };
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (String(url).startsWith('/api/card-statements?'))
+        return respond(200, db);
+      if (url === '/api/expenses/g-p2' && init?.method === 'GET')
+        return respond(200, stored);
+      return respond(200, { ok: true });
+    });
+    render(<Harness />);
+
+    const group = (
+      await screen.findByText('Registrados pero no en el extracto')
+    ).closest('section') as HTMLElement;
+    await userEvent.click(
+      within(group).getByRole('button', { name: 'Borrar el repetido' })
+    );
+    const dialog = await confirmDialog();
+    expect(dialog.getByText(/Podrás deshacerlo\./)).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: 'Borrar' }));
+
+    await waitFor(() => expect(order()).toEqual(['DELETE /api/expenses/g-p2']));
+    expect(mockToast.mock.calls.at(-1)![0].title).toBe('Gasto borrado');
+
+    await pressUndo();
+
+    await waitFor(() =>
+      expect(sent('POST', '/api/expenses')).toEqual([
+        {
+          category_id: 'cat-food',
+          period_id: 'p-nov',
+          date: '2026-11-11',
+          event_id: null,
+          payment_method: 'credit',
+          description: 'Panadería Aurora',
+          amount: 70000,
+          source_fund_id: 'fund-1',
+          credit_card_id: 'c1',
+          pending: false,
+          is_verified: true,
+          store_name: null,
+        },
+      ])
+    );
+    expect(order()).toEqual([
+      'DELETE /api/expenses/g-p2',
+      'POST /api/expenses',
+    ]);
+  });
 });

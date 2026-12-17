@@ -44,7 +44,8 @@ import type {
   CardSummary,
   StatementSummary,
 } from '@/lib/debt-tracking/card-limit';
-import { GastosPresupuestoTab } from './gastos-presupuesto-tab';
+import { AuditTab } from './audit-tab';
+import { ExpensesBudgetTab } from './expenses-budget-tab';
 import { PaymentDetail } from './payment-detail';
 
 interface CardStatementsPanelProps {
@@ -110,12 +111,10 @@ function StatementDetail({ statement }: { statement: StatementSummary }) {
         <PaymentDetail statement={stored} lines={scoped.result.lines} />
       </TabsContent>
       <TabsContent value="budget">
-        <GastosPresupuestoTab statement={stored} c={c} />
+        <ExpensesBudgetTab statement={stored} c={c} />
       </TabsContent>
       <TabsContent value="audit">
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          Muy pronto podrás auditar este extracto aquí.
-        </p>
+        <AuditTab statement={stored} c={c} />
       </TabsContent>
     </Tabs>
   );

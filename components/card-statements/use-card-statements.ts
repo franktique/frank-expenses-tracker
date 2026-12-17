@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBudget } from '@/context/budget-context';
 import type { ExpenseChange, BankExpense } from '@/lib/card-statements/fixes';
 import type {
+  FixType,
   StoredDecision,
   ReconciliationResponse,
 } from '@/types/card-statements';
@@ -16,8 +17,20 @@ export interface ExpenseRequest {
   expense: NewExpense;
 }
 
+/** Un arreglo ya hecho sobre un cobro: qué se cambió y cómo era antes. */
+export interface AppliedFix {
+  statementId: string;
+  key: string;
+  fixType: FixType;
+  expenseId: string | null;
+  /** Lo que el gasto tenía antes; sirve para deshacer. */
+  before: ExpenseChange | null;
+}
+
 export interface CreatedExpenses {
   ids: string[];
+  /** Qué cobro pidió cada gasto nuevo. */
+  created: { line: string; id: string }[];
   /** Cobros que ya quedaron con gasto. */
   ready: string[];
   error: string | null;
@@ -120,7 +133,12 @@ export function useCardStatements(source: StatementsSource) {
      */
     createExpenses: (requests: ExpenseRequest[]) =>
       withExpenses(async () => {
-        const done: CreatedExpenses = { ids: [], ready: [], error: null };
+        const done: CreatedExpenses = {
+          ids: [],
+          created: [],
+          ready: [],
+          error: null,
+        };
         try {
           const now: ReconciliationResponse = await request(dataUrl, 'GET');
           for (const { line, expense } of requests) {
@@ -130,9 +148,11 @@ export function useCardStatements(source: StatementsSource) {
                 l.expenses.length > 0
             );
             if (!already) {
-              done.ids.push(
-                (await request('/api/expenses', 'POST', expense)).id
-              );
+              const id: string = (
+                await request('/api/expenses', 'POST', expense)
+              ).id;
+              done.ids.push(id);
+              done.created.push({ line, id });
             }
             done.ready.push(line);
           }
@@ -140,6 +160,25 @@ export function useCardStatements(source: StatementsSource) {
           done.error = (e as Error).message;
         }
         return done;
+      }),
+    /** Cambia el gasto y anota el arreglo, en ese orden. */
+    applyFix: (fix: AppliedFix, change: ExpenseChange | null): Promise<void> =>
+      withExpenses(async () => {
+        if (change && fix.expenseId) {
+          await request(`/api/expenses/${fix.expenseId}`, 'PUT', change);
+        }
+        await request('/api/card-statements/fixes', 'POST', fix);
+      }),
+    /** Deja el gasto como estaba y borra la anotación, en ese orden. */
+    undoFix: (fix: AppliedFix): Promise<void> =>
+      withExpenses(async () => {
+        if (fix.before && fix.expenseId) {
+          await request(`/api/expenses/${fix.expenseId}`, 'PUT', fix.before);
+        }
+        await request('/api/card-statements/fixes', 'DELETE', {
+          statementId: fix.statementId,
+          key: fix.key,
+        });
       }),
     deleteExpenses: (ids: string[]) =>
       withExpenses(async () => {

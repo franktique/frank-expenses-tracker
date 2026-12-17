@@ -14,7 +14,7 @@ import { scopeToStatement } from '@/lib/card-statements/scope';
 import type { StoredStatement } from '@/types/card-statements';
 import { BudgetComparison } from './budget-comparison';
 
-interface GastosPresupuestoTabProps {
+interface ExpensesBudgetTabProps {
   statement: StoredStatement;
   /** Datos del mes de pago del extracto, sin recortar. */
   c: CardStatements;
@@ -25,10 +25,7 @@ const isMovement = (type: string) =>
   type === 'purchase' || type === 'cash_advance';
 
 /** Relaciona un extracto con sus gastos y con el presupuesto de su categoría. */
-export function GastosPresupuestoTab({
-  statement,
-  c,
-}: GastosPresupuestoTabProps) {
+export function ExpensesBudgetTab({ statement, c }: ExpensesBudgetTabProps) {
   const { categories, periods } = useBudget();
   const { actions, dialogs } = useFindingActions(c, { categories, periods });
   const data = c.data;

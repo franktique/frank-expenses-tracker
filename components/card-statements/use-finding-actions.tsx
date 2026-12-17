@@ -21,11 +21,15 @@ import {
 import { pairKey } from '@/lib/card-statements/matching';
 import { shortDate, formatPesos } from '@/lib/card-statements/format';
 import { statementName } from '@/lib/card-statements/links';
-import type { LeftoverExpense, ReconciledLine } from '@/types/card-statements';
+import type {
+  FixType,
+  LeftoverExpense,
+  ReconciledLine,
+} from '@/types/card-statements';
 import { disputeMessage } from './dispute';
 import type { FindingActions } from './findings';
 import { RegisterExpenses } from './register-expenses';
-import type { CardStatements } from './use-card-statements';
+import type { AppliedFix, CardStatements } from './use-card-statements';
 
 type Budget = ReturnType<typeof useBudget>;
 
@@ -36,7 +40,16 @@ type Budget = ReturnType<typeof useBudget>;
  */
 export function useFindingActions(
   c: CardStatements,
-  { categories, periods }: Pick<Budget, 'categories' | 'periods'>
+  { categories, periods }: Pick<Budget, 'categories' | 'periods'>,
+  {
+    recordFixes = false,
+    confirmChanges = false,
+  }: {
+    /** Anota cada arreglo en el extracto y lo desanota al deshacer. */
+    recordFixes?: boolean;
+    /** Pide un sí explícito antes de mover, corregir, ignorar o reclamar. */
+    confirmChanges?: boolean;
+  } = {}
 ): {
   actions: FindingActions;
   attempt: (id: string | string[], f: () => Promise<unknown>) => void;
@@ -51,6 +64,15 @@ export function useFindingActions(
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [registering, setRegistering] = useState<ReconciledLine[] | null>(null);
   const [deleting, setDeleting] = useState<LeftoverExpense | null>(null);
+  const [asking, setAsking] = useState<{
+    title: string;
+    description: string;
+    run: () => void;
+  } | null>(null);
+
+  /** Con confirmación activa, el cambio espera el sí del dueño. */
+  const ask = (title: string, description: string, run: () => void) =>
+    confirmChanges ? setAsking({ title, description, run }) : run();
 
   const showError = (e: unknown) =>
     toast({
@@ -97,19 +119,40 @@ export function useFindingActions(
     l: ReconciledLine,
     next: ExpenseChange,
     before: ExpenseChange,
-    title: string
+    title: string,
+    fixType: FixType
   ) => {
     const [g] = l.expenses;
     if (!g) return;
-    attempt(`${l.statementId}#${l.line.key}`, async () => {
-      // La fecha va explícita para que el servidor no la reinterprete.
-      await c.updateExpense(g.id, { ...next, date: g.date });
-      toast({
-        title: title,
-        description: `"${g.description}"`,
-        action: undo(() => c.updateExpense(g.id, { ...before, date: g.date })),
+    const run = () =>
+      attempt(`${l.statementId}#${l.line.key}`, async () => {
+        // La fecha va explícita para que el servidor no la reinterprete.
+        const payload = { ...next, date: g.date };
+        const back = { ...before, date: g.date };
+        if (recordFixes) {
+          const fix: AppliedFix = {
+            statementId: l.statementId,
+            key: l.line.key,
+            fixType,
+            expenseId: g.id,
+            before: back,
+          };
+          await c.applyFix(fix, payload);
+          toast({
+            title: title,
+            description: `"${g.description}"`,
+            action: undo(() => c.undoFix(fix)),
+          });
+          return;
+        }
+        await c.updateExpense(g.id, payload);
+        toast({
+          title: title,
+          description: `"${g.description}"`,
+          action: undo(() => c.updateExpense(g.id, back)),
+        });
       });
-    });
+    ask(title, `Se cambia "${g.description}".`, run);
   };
 
   const actions: FindingActions = {
@@ -127,7 +170,8 @@ export function useFindingActions(
           credit_card_id: g.creditCardId,
           payment_method: g.method as ExpenseChange['payment_method'],
         },
-        `Movido a ${statementName(e)}`
+        `Movido a ${statementName(e)}`,
+        l.verdict === 'wrong_payment_method' ? 'to_credit' : 'move_card'
       );
     },
     correct: (l) => {
@@ -138,26 +182,37 @@ export function useFindingActions(
         l,
         fix,
         { amount: g.amount },
-        `Corregido a ${formatPesos(fix.amount!)}`
+        `Corregido a ${formatPesos(fix.amount!)}`,
+        'amount'
       );
     },
     register: setRegistering,
-    decide: (statementId, key, d) =>
-      attempt(
-        key.startsWith('expense|') ? key : `${statementId}#${key}`,
-        async () => {
-          await c.decide(statementId, key, d);
-          if (d) {
-            toast({
-              title:
-                d === 'disputed'
-                  ? 'Guardado para reclamar'
-                  : 'Marcado como correcto',
-              action: undo(() => c.decide(statementId, key, null)),
-            });
+    decide: (statementId, key, d) => {
+      const run = () =>
+        attempt(
+          key.startsWith('expense|') ? key : `${statementId}#${key}`,
+          async () => {
+            await c.decide(statementId, key, d);
+            if (d) {
+              toast({
+                title:
+                  d === 'disputed'
+                    ? 'Guardado para reclamar'
+                    : 'Marcado como correcto',
+                action: undo(() => c.decide(statementId, key, null)),
+              });
+            }
           }
-        }
-      ),
+        );
+      if (!d) return run();
+      ask(
+        d === 'disputed' ? 'Guardar para reclamar' : 'Dejar así',
+        d === 'disputed'
+          ? 'Este cobro queda guardado para reclamarlo al banco.'
+          : 'Este cobro queda como correcto y sale de la lista.',
+        run
+      );
+    },
     confirm: (ls) =>
       attempt(
         ls.map((l) => `${l.statementId}#${l.line.key}`),
@@ -269,7 +324,24 @@ export function useFindingActions(
           onClose={() => setRegistering(null)}
           onRegister={async (requests) => {
             const done = await c.createExpenses(requests);
-            const { ids, ready } = done;
+            const { ids, ready, created } = done;
+            const fixes: AppliedFix[] = recordFixes
+              ? created.map(({ line, id }) => {
+                  const at = line.indexOf('#');
+                  return {
+                    statementId: line.slice(0, at),
+                    key: line.slice(at + 1),
+                    fixType: 'register',
+                    expenseId: id,
+                    before: null,
+                  };
+                })
+              : [];
+            try {
+              for (const f of fixes) await c.applyFix(f, null);
+            } catch (e) {
+              showError(e);
+            }
             const alreadyThere = ready.length - ids.length;
             if (ready.length) {
               toast({
@@ -284,7 +356,10 @@ export function useFindingActions(
                     ? `${alreadyThere} ya estaban, no los repetí.`
                     : undefined,
                 action: ids.length
-                  ? undo(() => c.deleteExpenses(ids))
+                  ? undo(async () => {
+                      for (const f of fixes) await c.undoFix(f);
+                      await c.deleteExpenses(ids);
+                    })
                   : undefined,
               });
             }
@@ -292,6 +367,33 @@ export function useFindingActions(
           }}
         />
       )}
+
+      <AlertDialog
+        open={asking !== null}
+        onOpenChange={(open) => !open && setAsking(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{asking?.title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {asking?.description} Podrás deshacerlo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-11">Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-11"
+              onClick={() => {
+                const a = asking;
+                setAsking(null);
+                a?.run();
+              }}
+            >
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={deleting !== null}

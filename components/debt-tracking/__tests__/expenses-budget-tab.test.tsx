@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { GastosPresupuestoTab } from '../gastos-presupuesto-tab';
+import { ExpensesBudgetTab } from '../expenses-budget-tab';
 import { useCardStatements } from '@/components/card-statements/use-card-statements';
 import { reconcile } from '@/lib/card-statements/matching';
 import {
@@ -84,7 +84,7 @@ function build(
 function Harness({ id = 's-nu' }: { id?: string }) {
   const c = useCardStatements({ month: 11, year: 2026 });
   const stored = c.data?.statements.find((s) => s.id === id);
-  return stored ? <GastosPresupuestoTab statement={stored} c={c} /> : null;
+  return stored ? <ExpensesBudgetTab statement={stored} c={c} /> : null;
 }
 
 beforeEach(() => {
@@ -103,7 +103,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => undefined;
 });
 
-describe('GastosPresupuestoTab', () => {
+describe('ExpensesBudgetTab', () => {
   it('shows the period, the comparison and the chosen category', async () => {
     render(<Harness />);
 

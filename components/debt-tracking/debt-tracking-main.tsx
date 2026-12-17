@@ -9,6 +9,7 @@ import { DebtFormDialog } from './debt-form-dialog';
 import { DebtLibreRow } from './debt-libre-row';
 import { DebtCardGroup } from './debt-card-group';
 import { DebtPaymentDetectionDialog } from './debt-payment-detection-dialog';
+import type { CardSummary } from '@/lib/debt-tracking/card-limit';
 import type {
   DebtObligation,
   CreditCardDebtGroup,
@@ -32,8 +33,33 @@ export function DebtTrackingMain() {
 
   const [syncing, setSyncing] = useState(false);
 
-  const fetchDebts = useCallback(async () => {
-    setLoading(true);
+  const [cardSummaries, setCardSummaries] = useState<CardSummary[]>([]);
+  const [cardsStatus, setCardsStatus] = useState<
+    'ok' | 'missing_migration' | 'failed'
+  >('ok');
+  const [preparing, setPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState<string | null>(null);
+
+  const loadCards = useCallback(async () => {
+    try {
+      const res = await fetch('/api/debt-obligations/cards');
+      const data = await res.json();
+      if (res.ok) {
+        setCardSummaries(data.cards ?? []);
+        setCardsStatus('ok');
+      } else {
+        setCardSummaries([]);
+        setCardsStatus(
+          data.code === 'missing_migration' ? 'missing_migration' : 'failed'
+        );
+      }
+    } catch {
+      setCardSummaries([]);
+      setCardsStatus('failed');
+    }
+  }, []);
+
+  const loadDebts = useCallback(async () => {
     setError(null);
     try {
       const res = await fetch('/api/debt-obligations');
@@ -54,10 +80,40 @@ export function DebtTrackingMain() {
       setDebts(data.debts ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error de conexión');
-    } finally {
-      setLoading(false);
     }
   }, []);
+
+  const fetchDebts = useCallback(async () => {
+    setLoading(true);
+    await Promise.all([loadDebts(), loadCards()]);
+    setLoading(false);
+  }, [loadDebts, loadCards]);
+
+  async function handlePrepare() {
+    setPreparing(true);
+    setPrepareError(null);
+    try {
+      for (const url of [
+        '/api/migrate-credit-card-limit',
+        '/api/migrate-card-statements',
+      ]) {
+        const res = await fetch(url, { method: 'POST' });
+        if (!res.ok) {
+          setPrepareError('No se pudo preparar el cupo y los extractos.');
+          return;
+        }
+      }
+      await loadCards();
+    } catch {
+      setPrepareError('No se pudo preparar el cupo y los extractos.');
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  function handleLimitSaved() {
+    void loadCards();
+  }
 
   useEffect(() => {
     fetchDebts();
@@ -69,32 +125,54 @@ export function DebtTrackingMain() {
     [debts]
   );
 
-  const cardGroups = useMemo<CreditCardDebtGroup[]>(() => {
-    const cardDebts = debts.filter((d) => d.credit_card_id);
-    const groupMap = new Map<string, CreditCardDebtGroup>();
-
-    for (const debt of cardDebts) {
-      const cardId = debt.credit_card_id!;
-      if (!groupMap.has(cardId)) {
-        groupMap.set(cardId, {
-          credit_card: debt.credit_card!,
-          debts: [],
-          totals: { saldo_total: 0, capital_mensual: 0, intereses_mensual: 0, seguro_mensual: 0, pago_mensual_total: 0 },
-        });
-      }
-      groupMap.get(cardId)!.debts.push(debt);
+  const cardGroups = useMemo<
+    { group: CreditCardDebtGroup; summary?: CardSummary }[]
+  >(() => {
+    const byCard = new Map<string, DebtObligation[]>();
+    for (const debt of debts.filter((d) => d.credit_card_id)) {
+      const list = byCard.get(debt.credit_card_id!) ?? [];
+      list.push(debt);
+      byCard.set(debt.credit_card_id!, list);
     }
-
-    // Sort groups by oldest debt first within each group
-    for (const group of groupMap.values()) {
-      group.debts.sort(
+    const emptyTotals = {
+      saldo_total: 0,
+      capital_mensual: 0,
+      intereses_mensual: 0,
+      seguro_mensual: 0,
+      pago_mensual_total: 0,
+    };
+    const oldestFirst = (list: DebtObligation[]) =>
+      [...list].sort(
         (a, b) =>
           new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       );
+
+    if (cardsStatus === 'ok') {
+      // Una tarjeta activa se lista aunque no tenga deudas.
+      return cardSummaries.map((summary) => ({
+        summary,
+        group: {
+          credit_card: {
+            id: summary.card.id,
+            bank_name: summary.card.bank_name,
+            franchise: summary.card.franchise,
+            last_four_digits: summary.card.last_four_digits,
+          },
+          debts: oldestFirst(byCard.get(summary.card.id) ?? []),
+          totals: emptyTotals,
+        },
+      }));
     }
 
-    return Array.from(groupMap.values());
-  }, [debts]);
+    // Sin el resumen de tarjetas solo se pueden agrupar las deudas.
+    return Array.from(byCard.values()).map((list) => ({
+      group: {
+        credit_card: list[0].credit_card!,
+        debts: oldestFirst(list),
+        totals: emptyTotals,
+      },
+    }));
+  }, [debts, cardSummaries, cardsStatus]);
 
   function handleEdit(debt: DebtObligation) {
     setEditingDebt(debt);
@@ -147,7 +225,9 @@ export function DebtTrackingMain() {
         return;
       }
       if (data.detections.length === 0) {
-        alert('No se encontraron pagos de categorías asociadas a deudas en el periodo actual que no hayan sido aplicados.');
+        alert(
+          'No se encontraron pagos de categorías asociadas a deudas en el periodo actual que no hayan sido aplicados.'
+        );
         return;
       }
       setDetections(data.detections);
@@ -202,7 +282,7 @@ export function DebtTrackingMain() {
 
   if (error) {
     return (
-      <div className="py-8 text-center space-y-2">
+      <div className="space-y-2 py-8 text-center">
         <p className="text-destructive">{error}</p>
         <Button variant="outline" onClick={fetchDebts}>
           Reintentar
@@ -214,7 +294,7 @@ export function DebtTrackingMain() {
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           onClick={() => {
             setEditingDebt(null);
@@ -222,7 +302,7 @@ export function DebtTrackingMain() {
           }}
           size="sm"
         >
-          <Plus className="h-4 w-4 mr-1" />
+          <Plus className="mr-1 h-4 w-4" />
           Nueva deuda
         </Button>
         <Button
@@ -230,12 +310,14 @@ export function DebtTrackingMain() {
           size="sm"
           onClick={handleDetectPayments}
           disabled={detecting || !activePeriod}
-          title={!activePeriod ? 'Selecciona un periodo activo primero' : undefined}
+          title={
+            !activePeriod ? 'Selecciona un periodo activo primero' : undefined
+          }
         >
           {detecting ? (
-            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+            <Loader2 className="mr-1 h-4 w-4 animate-spin" />
           ) : (
-            <ScanSearch className="h-4 w-4 mr-1" />
+            <ScanSearch className="mr-1 h-4 w-4" />
           )}
           Detectar pagos del periodo
         </Button>
@@ -273,7 +355,7 @@ export function DebtTrackingMain() {
           <TabsTrigger value="libre">
             Crédito libre / Inversión
             {libreDebts.length > 0 && (
-              <span className="ml-1.5 text-xs bg-muted rounded-full px-1.5 py-0.5">
+              <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs">
                 {libreDebts.length}
               </span>
             )}
@@ -281,19 +363,19 @@ export function DebtTrackingMain() {
           <TabsTrigger value="tarjetas">
             Tarjetas de crédito
             {cardGroups.length > 0 && (
-              <span className="ml-1.5 text-xs bg-muted rounded-full px-1.5 py-0.5">
-                {cardGroups.reduce((s, g) => s + g.debts.length, 0)}
+              <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs">
+                {cardGroups.length}
               </span>
             )}
           </TabsTrigger>
         </TabsList>
 
         {/* ── Libre tab ── */}
-        <TabsContent value="libre" className="space-y-3 mt-4">
+        <TabsContent value="libre" className="mt-4 space-y-3">
           {libreDebts.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
+            <div className="py-12 text-center text-muted-foreground">
               <p>No hay deudas de crédito libre registradas.</p>
-              <p className="text-sm mt-1">
+              <p className="mt-1 text-sm">
                 Haz clic en "Nueva deuda" para agregar una.
               </p>
             </div>
@@ -311,24 +393,45 @@ export function DebtTrackingMain() {
         </TabsContent>
 
         {/* ── Tarjetas tab ── */}
-        <TabsContent value="tarjetas" className="space-y-4 mt-4">
-          {cardGroups.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <p>No hay deudas asociadas a tarjetas de crédito.</p>
-              <p className="text-sm mt-1">
-                Al crear una deuda, selecciona una tarjeta de crédito para que aparezca aquí.
-              </p>
+        <TabsContent value="tarjetas" className="mt-4 space-y-4">
+          {cardsStatus === 'missing_migration' && (
+            <div className="space-y-2 rounded-lg border p-4 text-sm">
+              <p>Falta preparar el cupo y los extractos.</p>
+              <Button size="sm" onClick={handlePrepare} disabled={preparing}>
+                {preparing && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                Preparar cupo y extractos
+              </Button>
+              {prepareError && (
+                <p role="alert" className="text-destructive">
+                  {prepareError}
+                </p>
+              )}
             </div>
-          ) : (
-            cardGroups.map((group) => (
-              <DebtCardGroup
-                key={group.credit_card.id}
-                group={group}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
-            ))
           )}
+          {cardsStatus === 'failed' && (
+            <p role="alert" className="text-sm text-destructive">
+              No se pudieron cargar las tarjetas.
+            </p>
+          )}
+          {cardGroups.length === 0
+            ? cardsStatus === 'ok' && (
+                <div className="py-12 text-center text-muted-foreground">
+                  <p>
+                    No tienes tarjetas de crédito. Créalas en Tarjetas de
+                    crédito.
+                  </p>
+                </div>
+              )
+            : cardGroups.map(({ group, summary }) => (
+                <DebtCardGroup
+                  key={group.credit_card.id}
+                  group={group}
+                  summary={summary}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                  onLimitSaved={handleLimitSaved}
+                />
+              ))}
         </TabsContent>
       </Tabs>
 

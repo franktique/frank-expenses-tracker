@@ -17,12 +17,21 @@ import {
   generateConsolidatedCardProjection,
   calculateDebtMonthlyBreakdown,
 } from '@/lib/debt-tracking-calculations';
-import type { CreditCardDebtGroup, DebtObligation } from '@/types/debt-tracking';
+import { formatPesos, shortDate } from '@/lib/card-statements/format';
+import type { CardSummary } from '@/lib/debt-tracking/card-limit';
+import type {
+  CreditCardDebtGroup,
+  DebtObligation,
+} from '@/types/debt-tracking';
+import { CardLimitEditor } from './card-limit-editor';
 
 interface DebtCardGroupProps {
   group: CreditCardDebtGroup;
+  /** Cupo, saldo y extractos de la tarjeta; sin él solo se muestran las deudas. */
+  summary?: CardSummary;
   onEdit: (debt: DebtObligation) => void;
   onDelete: (debt: DebtObligation) => void;
+  onLimitSaved?: (cardId: string, limit: number | null) => void;
 }
 
 function formatCurrency(value: number): string {
@@ -43,13 +52,101 @@ function FranchiseBadge({ franchise }: { franchise: string }) {
     other: 'Otra',
   };
   return (
-    <Badge variant="outline" className="text-xs uppercase font-bold">
+    <Badge variant="outline" className="text-xs font-bold uppercase">
       {labels[franchise] ?? franchise}
     </Badge>
   );
 }
 
-export function DebtCardGroup({ group, onEdit, onDelete }: DebtCardGroupProps) {
+function CardLimitBlock({
+  summary,
+  onLimitSaved,
+}: {
+  summary: CardSummary;
+  onLimitSaved?: (cardId: string, limit: number | null) => void;
+}) {
+  const { card, limit, statements } = summary;
+  const latest = statements[0];
+  const source =
+    limit.balanceSource === 'statement' && limit.balanceCutoff
+      ? `según extracto del ${shortDate(limit.balanceCutoff, true)}`
+      : 'según deudas registradas';
+  const used = limit.usedPercent;
+
+  return (
+    <div
+      data-testid="card-limit-block"
+      className="flex flex-wrap items-start gap-x-8 gap-y-3 border-t px-4 py-3"
+    >
+      <CardLimitEditor
+        cardId={card.id}
+        limit={card.credit_limit}
+        onSaved={(value) => onLimitSaved?.(card.id, value)}
+      />
+
+      <div className="text-sm">
+        <span className="font-medium">
+          Saldo actual {formatPesos(limit.balance)}
+        </span>
+        <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+          <span>{source}</span>
+          {limit.balanceSource === 'statement' &&
+            latest?.totalBalanceSource === 'computed' && (
+              <span>saldo calculado</span>
+            )}
+        </div>
+      </div>
+
+      {limit.available !== null && used !== null && (
+        <div className="min-w-40 text-sm">
+          <span
+            className={`font-medium ${limit.overLimit ? 'text-destructive' : ''}`}
+          >
+            Cupo disponible {formatPesos(limit.available)}
+          </span>
+          <div
+            role="progressbar"
+            aria-label="Cupo usado"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.min(100, used)}
+            className="mt-1 h-2 w-full overflow-hidden rounded bg-muted"
+          >
+            <div
+              className={`h-full ${limit.overLimit ? 'bg-destructive' : 'bg-primary'}`}
+              style={{ width: `${Math.min(100, Math.max(0, used))}%` }}
+            />
+          </div>
+          <span className="text-xs text-muted-foreground">{used} % usado</span>
+        </div>
+      )}
+
+      {limit.overLimit && limit.available !== null && (
+        <p role="status" className="basis-full text-sm text-destructive">
+          Sobrecupo: el saldo supera el cupo en {formatPesos(-limit.available)}
+        </p>
+      )}
+
+      {limit.debtsDifference !== null && (
+        <p className="basis-full text-xs text-muted-foreground">
+          {`Deudas registradas: ${formatPesos(limit.debtsBalance)} (${
+            limit.debtsDifference === 0
+              ? 'coinciden con el extracto'
+              : `difieren ${formatPesos(Math.abs(limit.debtsDifference))} del extracto`
+          })`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function DebtCardGroup({
+  group,
+  summary,
+  onEdit,
+  onDelete,
+  onLimitSaved,
+}: DebtCardGroupProps) {
   const [view, setView] = useState<'mensual' | 'proyeccion'>('mensual');
   const [liquidated, setLiquidated] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState(false);
@@ -67,7 +164,10 @@ export function DebtCardGroup({ group, onEdit, onDelete }: DebtCardGroupProps) {
   );
 
   const consolidatedProjection = useMemo(
-    () => (view === 'proyeccion' ? generateConsolidatedCardProjection(activeDebts) : []),
+    () =>
+      view === 'proyeccion'
+        ? generateConsolidatedCardProjection(activeDebts)
+        : [],
     [activeDebts, view]
   );
 
@@ -84,56 +184,83 @@ export function DebtCardGroup({ group, onEdit, onDelete }: DebtCardGroupProps) {
   }
 
   return (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="overflow-hidden rounded-lg border">
       {/* Card header */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-muted/30">
+      <div className="flex flex-wrap items-center gap-3 bg-muted/30 px-4 py-3">
         <button
           onClick={() => setCollapsed((v) => !v)}
           className="text-muted-foreground hover:text-foreground"
         >
-          {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          {collapsed ? (
+            <ChevronDown className="h-4 w-4" />
+          ) : (
+            <ChevronUp className="h-4 w-4" />
+          )}
         </button>
 
-        <div className="flex items-center gap-2 flex-1 min-w-0">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <FranchiseBadge franchise={credit_card.franchise} />
-          <span className="font-semibold truncate">{credit_card.bank_name}</span>
-          <span className="text-muted-foreground text-sm">···{credit_card.last_four_digits}</span>
+          <span className="truncate font-semibold">
+            {credit_card.bank_name}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            ···{credit_card.last_four_digits}
+          </span>
+          {summary && !summary.card.is_active && (
+            <Badge variant="outline" className="text-xs">
+              inactiva
+            </Badge>
+          )}
           <Badge variant="secondary" className="text-xs">
             {debts.length} {debts.length === 1 ? 'deuda' : 'deudas'}
           </Badge>
         </div>
 
-        <div className="hidden sm:flex items-center gap-4 text-sm shrink-0">
+        <div className="hidden shrink-0 items-center gap-4 text-sm sm:flex">
           <div className="text-right">
             <div className="text-xs text-muted-foreground">Saldo total</div>
-            <div className="font-bold">{formatCurrency(totals.saldo_total)}</div>
+            <div className="font-bold">
+              {formatCurrency(totals.saldo_total)}
+            </div>
           </div>
           <div className="text-right">
             <div className="text-xs text-muted-foreground">Pago mensual</div>
-            <div className="font-bold text-primary">{formatCurrency(totals.pago_mensual_total)}</div>
+            <div className="font-bold text-primary">
+              {formatCurrency(totals.pago_mensual_total)}
+            </div>
           </div>
           <div className="text-right">
             <div className="text-xs text-muted-foreground">Capital</div>
-            <div className="font-semibold text-blue-600">{formatCurrency(totals.capital_mensual)}</div>
+            <div className="font-semibold text-blue-600">
+              {formatCurrency(totals.capital_mensual)}
+            </div>
           </div>
           <div className="text-right">
             <div className="text-xs text-muted-foreground">Intereses</div>
-            <div className="font-semibold text-amber-600">{formatCurrency(totals.intereses_mensual)}</div>
+            <div className="font-semibold text-amber-600">
+              {formatCurrency(totals.intereses_mensual)}
+            </div>
           </div>
           {totals.seguro_mensual > 0 && (
             <div className="text-right">
               <div className="text-xs text-muted-foreground">Seguros</div>
-              <div className="font-semibold text-purple-600">{formatCurrency(totals.seguro_mensual)}</div>
+              <div className="font-semibold text-purple-600">
+                {formatCurrency(totals.seguro_mensual)}
+              </div>
             </div>
           )}
         </div>
       </div>
 
+      {summary && (
+        <CardLimitBlock summary={summary} onLimitSaved={onLimitSaved} />
+      )}
+
       {!collapsed && (
         <>
           {/* View toggle */}
           <div className="flex items-center gap-2 px-4 pt-3">
-            <div className="flex rounded-md border overflow-hidden text-sm">
+            <div className="flex overflow-hidden rounded-md border text-sm">
               <button
                 className={`px-3 py-1.5 ${
                   view === 'mensual'
@@ -236,11 +363,15 @@ function MensualView({
                   />
                 </TableCell>
                 <TableCell>
-                  <span className={isLiquidated ? 'line-through text-muted-foreground' : ''}>
+                  <span
+                    className={
+                      isLiquidated ? 'text-muted-foreground line-through' : ''
+                    }
+                  >
                     {debt.name}
                   </span>
                   {debt.category && (
-                    <span className="text-xs text-muted-foreground ml-1">
+                    <span className="ml-1 text-xs text-muted-foreground">
                       · {debt.category.name}
                     </span>
                   )}
@@ -248,7 +379,9 @@ function MensualView({
                 <TableCell className="text-right font-mono">
                   {formatCurrency(debt.saldo_actual)}
                 </TableCell>
-                <TableCell className="text-right">{debt.cuotas_pendientes}</TableCell>
+                <TableCell className="text-right">
+                  {debt.cuotas_pendientes}
+                </TableCell>
                 <TableCell className="text-right font-mono text-blue-600">
                   {formatCurrency(breakdown.capital)}
                 </TableCell>
@@ -256,13 +389,15 @@ function MensualView({
                   {formatCurrency(breakdown.intereses)}
                 </TableCell>
                 <TableCell className="text-right font-mono text-purple-600">
-                  {breakdown.seguro > 0 ? formatCurrency(breakdown.seguro) : '—'}
+                  {breakdown.seguro > 0
+                    ? formatCurrency(breakdown.seguro)
+                    : '—'}
                 </TableCell>
                 <TableCell className="text-right font-mono font-semibold">
                   {formatCurrency(debt.pago_mensual)}
                 </TableCell>
                 <TableCell>
-                  <div className="flex gap-1 justify-end">
+                  <div className="flex justify-end gap-1">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -287,16 +422,28 @@ function MensualView({
         </TableBody>
         {/* Totals row */}
         <tfoot>
-          <TableRow className="font-semibold bg-muted/30">
-            <TableCell colSpan={2} className="text-right">Totales activos:</TableCell>
-            <TableCell className="text-right font-mono">{formatCurrency(totalTotals.saldo_total)}</TableCell>
-            <TableCell />
-            <TableCell className="text-right font-mono text-blue-600">{formatCurrency(totalTotals.capital_mensual)}</TableCell>
-            <TableCell className="text-right font-mono text-amber-600">{formatCurrency(totalTotals.intereses_mensual)}</TableCell>
-            <TableCell className="text-right font-mono text-purple-600">
-              {totalTotals.seguro_mensual > 0 ? formatCurrency(totalTotals.seguro_mensual) : '—'}
+          <TableRow className="bg-muted/30 font-semibold">
+            <TableCell colSpan={2} className="text-right">
+              Totales activos:
             </TableCell>
-            <TableCell className="text-right font-mono">{formatCurrency(totalTotals.pago_mensual_total)}</TableCell>
+            <TableCell className="text-right font-mono">
+              {formatCurrency(totalTotals.saldo_total)}
+            </TableCell>
+            <TableCell />
+            <TableCell className="text-right font-mono text-blue-600">
+              {formatCurrency(totalTotals.capital_mensual)}
+            </TableCell>
+            <TableCell className="text-right font-mono text-amber-600">
+              {formatCurrency(totalTotals.intereses_mensual)}
+            </TableCell>
+            <TableCell className="text-right font-mono text-purple-600">
+              {totalTotals.seguro_mensual > 0
+                ? formatCurrency(totalTotals.seguro_mensual)
+                : '—'}
+            </TableCell>
+            <TableCell className="text-right font-mono">
+              {formatCurrency(totalTotals.pago_mensual_total)}
+            </TableCell>
             <TableCell />
           </TableRow>
         </tfoot>
@@ -355,13 +502,15 @@ function ProyeccionView({
                   {formatCurrency(month.totalInterest)}
                 </TableCell>
                 <TableCell className="text-right font-mono text-purple-600">
-                  {month.totalInsurance > 0 ? formatCurrency(month.totalInsurance) : '—'}
+                  {month.totalInsurance > 0
+                    ? formatCurrency(month.totalInsurance)
+                    : '—'}
                 </TableCell>
                 <TableCell className="text-right font-mono font-semibold">
                   {formatCurrency(month.totalPayment)}
                 </TableCell>
                 <TableCell>
-                  <div className="text-xs text-muted-foreground space-y-0.5">
+                  <div className="space-y-0.5 text-xs text-muted-foreground">
                     {month.debtBreakdown.map((d, i) => (
                       <div key={i}>
                         {d.name}: {formatCurrency(d.payment)}

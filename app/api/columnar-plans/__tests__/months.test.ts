@@ -124,7 +124,20 @@ describe('POST /months', () => {
     setup({ start: START, count: 12 }, [
       planRow({
         month_count: 13,
-        copied_cells: [{ rowId: 'r1', monthKey: START + 12, amount: '5.00' }],
+        copied_cells: [
+          {
+            rowId: 'r1',
+            monthKey: START + 12,
+            paymentType: 'debit',
+            amount: '5.00',
+          },
+          {
+            rowId: 'r1',
+            monthKey: START + 12,
+            paymentType: 'credit',
+            amount: '2.50',
+          },
+        ],
       }),
     ]);
     const res = await post({
@@ -136,9 +149,24 @@ describe('POST /months', () => {
     const body = await res.json();
     expect(body.plan.monthCount).toBe(13);
     expect(body.cells).toEqual([
-      { rowId: 'r1', monthKey: START + 12, amount: '5.00' },
+      {
+        rowId: 'r1',
+        monthKey: START + 12,
+        paymentType: 'debit',
+        amount: '5.00',
+      },
+      {
+        rowId: 'r1',
+        monthKey: START + 12,
+        paymentType: 'credit',
+        amount: '2.50',
+      },
     ]);
     expect(writeText()).toMatch(/INSERT INTO columnar_plan_cells/);
+    // Cada tipo de pago se copia con su propio tipo.
+    expect(writeText()).toMatch(/row_id, month_key, payment_type, amount/);
+    expect(writeText()).toMatch(/c\.payment_type, c\.amount/);
+    expect(writeText()).toMatch(/'paymentType', copied\.payment_type/);
     expect(writeCall().slice(1)).toContain(START + 3);
     expect(writeCall().slice(1)).toContain(START + 12);
     const writes = mockSql.mock.calls.filter((c) =>
@@ -189,6 +217,8 @@ describe('DELETE /months', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).conflict).toBe(false);
     expect(writeText()).toMatch(/DELETE FROM columnar_plan_cells/);
+    // El borrado filtra por mes y no por tipo de pago: se van los dos.
+    expect(writeText()).not.toMatch(/c\.payment_type\s*=/);
     expect(writeCall().slice(1)).toContain(0);
     expect(writeCall().slice(1)).toContain(-1);
   });

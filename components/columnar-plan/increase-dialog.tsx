@@ -13,7 +13,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { previewIncreaseFactors } from '@/lib/columnar-plan/fill-actions';
+import {
+  describeSlots,
+  previewIncreaseFactors,
+  type PaymentSlots,
+} from '@/lib/columnar-plan/fill-actions';
 import type { MonthKey } from '@/types/columnar-plan';
 import { MonthSelect } from './month-select';
 
@@ -37,6 +41,7 @@ export interface IncreaseDialogProps {
   rowName: string;
   monthKeys: readonly MonthKey[];
   defaultStartMonthKey: MonthKey;
+  slots: PaymentSlots;
   onApply: (
     startMonthKey: MonthKey,
     basisPoints: number,
@@ -50,6 +55,7 @@ export function IncreaseDialog({
   rowName,
   monthKeys,
   defaultStartMonthKey,
+  slots,
   onApply,
 }: IncreaseDialogProps) {
   const [start, setStart] = useState(String(defaultStartMonthKey));
@@ -89,6 +95,9 @@ export function IncreaseDialog({
             Aplica el porcentaje a «{rowName}» desde el mes elegido hasta el
             final del plan. Redondea al peso.
           </DialogDescription>
+          <p className="text-sm font-medium">
+            Subcolumna: {describeSlots(slots)}
+          </p>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">

@@ -3,11 +3,12 @@ import {
   buildPreloadChanges,
   buildPreloadPreview,
   countNewRows,
-  countUnmatchedRows,
+  countCellsToZero,
   parsePreloadSource,
   setItemIncluded,
   type PreloadSource,
 } from '../preload-mapping';
+import { cellKey } from '../cell-key';
 import type { ColumnarRow } from '@/types/columnar-plan';
 
 const CAT_RENT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -53,9 +54,21 @@ beforeEach(() => {
 
 const SOURCE: PreloadSource = {
   categories: [
-    { categoryId: CAT_RENT, categoryName: 'Arriendo', amount: 150000000 },
-    { categoryId: CAT_FOOD, categoryName: 'Mercado', amount: 40000000 },
-    { categoryId: CAT_NEW, categoryName: 'Gimnasio', amount: 9000000 },
+    {
+      categoryId: CAT_RENT,
+      categoryName: 'Arriendo',
+      amounts: { debit: 100000000, credit: 50000000 },
+    },
+    {
+      categoryId: CAT_FOOD,
+      categoryName: 'Mercado',
+      amounts: { debit: 40000000, credit: 0 },
+    },
+    {
+      categoryId: CAT_NEW,
+      categoryName: 'Gimnasio',
+      amounts: { debit: 0, credit: 9000000 },
+    },
   ],
   incomes: [
     { name: '  salario ', amount: 1000000000 },
@@ -68,12 +81,19 @@ const SOURCE: PreloadSource = {
 describe('buildPreloadPreview', () => {
   it('empareja ingresos por nombre normalizado y suma los repetidos', () => {
     const { items } = buildPreloadPreview(SOURCE, PLAN, {});
-    const salary = items.find(
-      (i) => i.section === 'income' && i.amount === 1050000000
-    );
-    expect(salary?.target).toMatchObject({
-      kind: 'existing',
-      rowId: 'r-salary',
+    const salary = items.find((i) => i.key === 'income:salario');
+    expect(salary).toEqual({
+      key: 'income:salario',
+      section: 'income',
+      sourceLabel: 'salario',
+      amounts: { debit: 1050000000, credit: 0 },
+      target: {
+        kind: 'existing',
+        rowId: 'r-salary',
+        name: 'Salario',
+        hidden: false,
+      },
+      include: true,
     });
   });
 
@@ -93,14 +113,30 @@ describe('buildPreloadPreview', () => {
   it('marca los destinos ocultos y no los des-oculta', () => {
     const { items } = buildPreloadPreview(SOURCE, PLAN, {});
     const food = items.find((i) => i.sourceLabel === 'Mercado');
-    expect(food?.target).toMatchObject({ kind: 'existing', hidden: true });
+    expect(food?.target).toEqual({
+      kind: 'existing',
+      rowId: 'r-food',
+      name: 'Mercado',
+      hidden: true,
+    });
     const free = items.find((i) => i.sourceLabel === 'freelance');
-    expect(free?.target).toMatchObject({ rowId: 'r-free', hidden: true });
+    expect(free?.target).toEqual({
+      kind: 'existing',
+      rowId: 'r-free',
+      name: 'Freelance',
+      hidden: true,
+    });
   });
 
   it('no crea filas nuevas para elementos en 0', () => {
     const src: PreloadSource = {
-      categories: [{ categoryId: CAT_NEW, categoryName: 'Gym', amount: 0 }],
+      categories: [
+        {
+          categoryId: CAT_NEW,
+          categoryName: 'Gym',
+          amounts: { debit: 0, credit: 0 },
+        },
+      ],
       incomes: [{ name: 'Otro', amount: 0 }],
     };
     expect(buildPreloadPreview(src, PLAN, {}).items).toHaveLength(0);
@@ -112,10 +148,12 @@ describe('buildPreloadPreview', () => {
     });
     const incomes = items.filter((i) => i.section === 'income');
     expect(incomes).toHaveLength(1);
-    expect(incomes[0].amount).toBe(1100000000);
-    expect(incomes[0].target).toMatchObject({
+    expect(incomes[0].amounts).toEqual({ debit: 1100000000, credit: 0 });
+    expect(incomes[0].target).toEqual({
       kind: 'existing',
       rowId: 'r-salary',
+      name: 'Salario',
+      hidden: false,
     });
   });
 
@@ -137,6 +175,53 @@ describe('buildPreloadChanges', () => {
     changes
       .filter((c) => c.monthKey === mk && rowIds.includes(c.rowId))
       .reduce((s, c) => s + c.after, 0);
+
+  it('modo replace: Débito y Crédito de cada fila se escriben por separado', () => {
+    const preview = buildPreloadPreview(SOURCE, PLAN, {});
+    const { changes } = buildPreloadChanges(
+      preview,
+      [100],
+      'replace',
+      new Map(),
+      newId
+    );
+    expect(changes.filter((c) => c.rowId === 'r-rent')).toEqual([
+      {
+        rowId: 'r-rent',
+        monthKey: 100,
+        paymentType: 'debit',
+        before: 0,
+        after: 100000000,
+      },
+      {
+        rowId: 'r-rent',
+        monthKey: 100,
+        paymentType: 'credit',
+        before: 0,
+        after: 50000000,
+      },
+    ]);
+  });
+
+  it('los ingresos solo escriben Débito', () => {
+    const preview = buildPreloadPreview(SOURCE, PLAN, {});
+    const { changes } = buildPreloadChanges(
+      preview,
+      [100],
+      'replace',
+      new Map(),
+      newId
+    );
+    expect(changes.filter((c) => c.rowId === 'r-salary')).toEqual([
+      {
+        rowId: 'r-salary',
+        monthKey: 100,
+        paymentType: 'debit',
+        before: 0,
+        after: 1050000000,
+      },
+    ]);
+  });
 
   it('modo replace: totales del mes = totales de la fuente, sin recortes', () => {
     const preview = buildPreloadPreview(SOURCE, PLAN, {});
@@ -190,8 +275,9 @@ describe('buildPreloadChanges', () => {
 
   it('replace registra before real y omite celdas sin cambio', () => {
     const cells = new Map([
-      ['r-rent:100', 150000000],
-      ['r-rent:101', 5],
+      [cellKey('r-rent', 100, 'debit'), 100000000],
+      [cellKey('r-rent', 100, 'credit'), 50000000],
+      [cellKey('r-rent', 101, 'debit'), 5],
     ]);
     const preview = buildPreloadPreview(SOURCE, PLAN, {});
     const { changes } = buildPreloadChanges(
@@ -203,13 +289,63 @@ describe('buildPreloadChanges', () => {
     );
     const rent = changes.filter((c) => c.rowId === 'r-rent');
     expect(rent).toEqual([
-      { rowId: 'r-rent', monthKey: 101, before: 5, after: 150000000 },
-      { rowId: 'r-rent', monthKey: 102, before: 0, after: 150000000 },
+      {
+        rowId: 'r-rent',
+        monthKey: 101,
+        paymentType: 'debit',
+        before: 5,
+        after: 100000000,
+      },
+      {
+        rowId: 'r-rent',
+        monthKey: 101,
+        paymentType: 'credit',
+        before: 0,
+        after: 50000000,
+      },
+      {
+        rowId: 'r-rent',
+        monthKey: 102,
+        paymentType: 'debit',
+        before: 0,
+        after: 100000000,
+      },
+      {
+        rowId: 'r-rent',
+        monthKey: 102,
+        paymentType: 'credit',
+        before: 0,
+        after: 50000000,
+      },
     ]);
   });
 
-  it('fillEmpty solo llena celdas en 0', () => {
-    const cells = new Map([['r-rent:100', 7]]);
+  it('replace con Crédito en 0 borra el Crédito existente', () => {
+    const cells = new Map([
+      [cellKey('r-food', 100, 'debit'), 40000000],
+      [cellKey('r-food', 100, 'credit'), 777],
+    ]);
+    const preview = buildPreloadPreview(SOURCE, PLAN, {});
+    const { changes } = buildPreloadChanges(
+      preview,
+      [100],
+      'replace',
+      cells,
+      newId
+    );
+    expect(changes.filter((c) => c.rowId === 'r-food')).toEqual([
+      {
+        rowId: 'r-food',
+        monthKey: 100,
+        paymentType: 'credit',
+        before: 777,
+        after: 0,
+      },
+    ]);
+  });
+
+  it('fillEmpty evalúa cada subcolumna: conserva Débito y llena Crédito', () => {
+    const cells = new Map([[cellKey('r-rent', 100, 'debit'), 7]]);
     const preview = buildPreloadPreview(SOURCE, PLAN, {});
     const { changes } = buildPreloadChanges(
       preview,
@@ -218,8 +354,20 @@ describe('buildPreloadChanges', () => {
       cells,
       newId
     );
-    const rent = changes.filter((c) => c.rowId === 'r-rent');
-    expect(rent.map((c) => c.monthKey)).toEqual([101, 102]);
+    expect(
+      changes.filter((c) => c.rowId === 'r-rent' && c.monthKey === 100)
+    ).toEqual([
+      {
+        rowId: 'r-rent',
+        monthKey: 100,
+        paymentType: 'credit',
+        before: 0,
+        after: 50000000,
+      },
+    ]);
+    expect(
+      changes.filter((c) => c.rowId === 'r-rent' && c.monthKey === 101)
+    ).toHaveLength(2);
   });
 
   it('las filas nuevas desmarcadas no se crean ni reciben celdas', () => {
@@ -253,7 +401,7 @@ describe('buildPreloadChanges', () => {
   });
 });
 
-describe('buildPreloadChanges: filas sin origen (US5/AC6)', () => {
+describe('buildPreloadChanges: filas sin origen', () => {
   const EXTRA_INC = row({
     id: 'r-extra-inc',
     section: 'income',
@@ -268,10 +416,11 @@ describe('buildPreloadChanges: filas sin origen (US5/AC6)', () => {
   });
   const PLAN2 = [...PLAN, EXTRA_INC, EXTRA_EXP];
   const cells = new Map([
-    ['r-extra-inc:100', 700],
-    ['r-extra-exp:101', 800],
-    ['r-extra-exp:102', 0],
-    ['r-sav:100', 900],
+    [cellKey('r-extra-inc', 100, 'debit'), 700],
+    [cellKey('r-extra-exp', 101, 'debit'), 800],
+    [cellKey('r-extra-exp', 101, 'credit'), 30],
+    [cellKey('r-extra-exp', 102, 'debit'), 0],
+    [cellKey('r-sav', 100, 'debit'), 900],
   ]);
 
   it('replace pone en 0 las filas de Ingresos/Gastos sin origen (incluidas ocultas), sin tocar Ahorros', () => {
@@ -285,13 +434,31 @@ describe('buildPreloadChanges: filas sin origen (US5/AC6)', () => {
       PLAN2
     );
     expect(changes.filter((c) => c.rowId === 'r-extra-inc')).toEqual([
-      { rowId: 'r-extra-inc', monthKey: 100, before: 700, after: 0 },
+      {
+        rowId: 'r-extra-inc',
+        monthKey: 100,
+        paymentType: 'debit',
+        before: 700,
+        after: 0,
+      },
     ]);
     expect(changes.filter((c) => c.rowId === 'r-extra-exp')).toEqual([
-      { rowId: 'r-extra-exp', monthKey: 101, before: 800, after: 0 },
+      {
+        rowId: 'r-extra-exp',
+        monthKey: 101,
+        paymentType: 'debit',
+        before: 800,
+        after: 0,
+      },
+      {
+        rowId: 'r-extra-exp',
+        monthKey: 101,
+        paymentType: 'credit',
+        before: 30,
+        after: 0,
+      },
     ]);
     expect(changes.some((c) => c.rowId === 'r-sav')).toBe(false);
-    expect(countUnmatchedRows(preview, PLAN2)).toBe(2);
   });
 
   it('fillEmpty no pone nada en 0', () => {
@@ -320,12 +487,14 @@ describe('buildPreloadChanges: filas sin origen (US5/AC6)', () => {
       PLAN2
     );
     expect(changes.some((c) => c.rowId === 'r-rent')).toBe(false);
-    expect(countUnmatchedRows(preview, PLAN2)).toBe(2);
+    expect(changes.filter((c) => c.rowId.startsWith('r-extra'))).toHaveLength(
+      3
+    );
   });
 
   it('con ingresos agrupados, las demás filas de ingreso quedan en 0', () => {
     const preview = buildPreloadPreview(SOURCE, PLAN2, { groupIncomes: true });
-    const c2 = new Map([['r-free:100', 55]]);
+    const c2 = new Map([[cellKey('r-free', 100, 'debit'), 55]]);
     const { changes } = buildPreloadChanges(
       preview,
       MONTHS,
@@ -337,19 +506,71 @@ describe('buildPreloadChanges: filas sin origen (US5/AC6)', () => {
     expect(changes).toContainEqual({
       rowId: 'r-free',
       monthKey: 100,
+      paymentType: 'debit',
       before: 55,
       after: 0,
     });
   });
 });
 
+describe('countCellsToZero', () => {
+  it('cuenta celdas con valor que quedan en 0, de filas emparejadas y sin origen', () => {
+    const PLAN2 = [
+      ...PLAN,
+      row({ id: 'r-extra-exp', name: 'Viajes', categoryId: 'ffff' }),
+    ];
+    const cells = new Map([
+      [cellKey('r-food', 100, 'credit'), 777],
+      [cellKey('r-food', 101, 'credit'), 5],
+      [cellKey('r-extra-exp', 100, 'debit'), 800],
+      [cellKey('r-extra-exp', 100, 'credit'), 30],
+      [cellKey('r-rent', 100, 'debit'), 1],
+    ]);
+    const preview = buildPreloadPreview(SOURCE, PLAN2, {});
+    const { changes } = buildPreloadChanges(
+      preview,
+      [100, 101],
+      'replace',
+      cells,
+      newId,
+      PLAN2
+    );
+    expect(countCellsToZero(changes)).toBe(4);
+  });
+
+  it('no cuenta cambios que dejan un valor distinto de 0 ni celdas ya vacías', () => {
+    expect(
+      countCellsToZero([
+        { rowId: 'a', monthKey: 1, paymentType: 'debit', before: 5, after: 9 },
+        { rowId: 'a', monthKey: 1, paymentType: 'credit', before: 0, after: 9 },
+        { rowId: 'a', monthKey: 2, paymentType: 'debit', before: 5, after: 0 },
+      ])
+    ).toBe(1);
+  });
+
+  it('en Solo vacías nunca hay celdas que queden en 0', () => {
+    const cells = new Map([[cellKey('r-food', 100, 'credit'), 777]]);
+    const preview = buildPreloadPreview(SOURCE, PLAN, {});
+    const { changes } = buildPreloadChanges(
+      preview,
+      [100],
+      'fillEmpty',
+      cells,
+      newId,
+      PLAN
+    );
+    expect(countCellsToZero(changes)).toBe(0);
+  });
+});
+
 describe('buildMonthCopyChanges (otro mes del plan)', () => {
   const cells = new Map([
-    ['a:100', 10],
-    ['b:100', 20],
-    ['b:101', 3],
+    [cellKey('a', 100, 'debit'), 10],
+    [cellKey('a', 100, 'credit'), 4],
+    [cellKey('b', 100, 'debit'), 20],
+    [cellKey('b', 101, 'debit'), 3],
   ]);
-  it('replace copia todas las filas, incluidas las ocultas', () => {
+  it('replace copia ambas subcolumnas de todas las filas, incluidas las ocultas', () => {
     const out = buildMonthCopyChanges(
       100,
       [100, 101, 102],
@@ -357,11 +578,20 @@ describe('buildMonthCopyChanges (otro mes del plan)', () => {
       cells,
       'replace'
     );
+    const change = (
+      rowId: string,
+      monthKey: number,
+      paymentType: 'debit' | 'credit',
+      before: number,
+      after: number
+    ) => ({ rowId, monthKey, paymentType, before, after });
     expect(out).toEqual([
-      { rowId: 'a', monthKey: 101, before: 0, after: 10 },
-      { rowId: 'b', monthKey: 101, before: 3, after: 20 },
-      { rowId: 'a', monthKey: 102, before: 0, after: 10 },
-      { rowId: 'b', monthKey: 102, before: 0, after: 20 },
+      change('a', 101, 'debit', 0, 10),
+      change('a', 101, 'credit', 0, 4),
+      change('b', 101, 'debit', 3, 20),
+      change('a', 102, 'debit', 0, 10),
+      change('a', 102, 'credit', 0, 4),
+      change('b', 102, 'debit', 0, 20),
     ]);
   });
   it('fillEmpty no pisa celdas con valor', () => {
@@ -372,7 +602,22 @@ describe('buildMonthCopyChanges (otro mes del plan)', () => {
       cells,
       'fillEmpty'
     );
-    expect(out).toEqual([{ rowId: 'a', monthKey: 101, before: 0, after: 10 }]);
+    expect(out).toEqual([
+      {
+        rowId: 'a',
+        monthKey: 101,
+        paymentType: 'debit',
+        before: 0,
+        after: 10,
+      },
+      {
+        rowId: 'a',
+        monthKey: 101,
+        paymentType: 'credit',
+        before: 0,
+        after: 4,
+      },
+    ]);
   });
 });
 
@@ -380,11 +625,24 @@ describe('parsePreloadSource', () => {
   it('convierte montos decimales a centavos', () => {
     expect(
       parsePreloadSource({
-        categories: [{ categoryId: 'c', categoryName: 'A', amount: '1500.5' }],
+        categories: [
+          {
+            categoryId: 'c',
+            categoryName: 'A',
+            debit: '1500.5',
+            credit: '20',
+          },
+        ],
         incomes: [{ name: 'S', amount: '10' }],
       })
     ).toEqual({
-      categories: [{ categoryId: 'c', categoryName: 'A', amount: 150050 }],
+      categories: [
+        {
+          categoryId: 'c',
+          categoryName: 'A',
+          amounts: { debit: 150050, credit: 2000 },
+        },
+      ],
       incomes: [{ name: 'S', amount: 1000 }],
     });
   });

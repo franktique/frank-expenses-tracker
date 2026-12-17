@@ -1,14 +1,26 @@
 'use client';
 
-import { memo, useRef, useState } from 'react';
+import { memo, useRef, useState, type PointerEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { centsToDecimalString, formatCop } from '@/lib/columnar-plan/money';
 import type { MoveDirection } from '@/hooks/use-columnar-grid-navigation';
 import { parsePastedAmount } from '@/lib/columnar-plan/paste-parse';
 import type { ActualCell } from '@/lib/columnar-plan/compare';
+import { FillHandle } from './fill-handle';
+import {
+  domCellId,
+  type CellSlot,
+  type PaymentType,
+} from '@/lib/columnar-plan/cell-key';
 
 export const ACTUAL_SPENT_TOOLTIP =
   'Excluye pendientes y transferencias entre fondos';
+
+export const READ_ONLY_TOTAL_TITLE = 'Cambia a Débito/Crédito para editar';
+
+/** Texto del tooltip y del `aria-label` de las celdas de gasto. */
+export const breakdownLabel = (debit: number, credit: number) =>
+  `Débito ${formatCop(debit)} · Crédito ${formatCop(credit)} · Total ${formatCop(debit + credit)}`;
 
 export const CELL_ERROR_MESSAGES = {
   invalid: 'Ingresa un número válido',
@@ -20,8 +32,18 @@ export const CELL_ERROR_MESSAGES = {
 export interface ColumnarCellProps {
   rowId: string;
   monthKey: number;
-  /** Valor actual en centavos (0 si está vacía). */
+  /** Subcolumna que pinta la celda (`total` = débito + crédito del mes). */
+  slot: CellSlot;
+  /** Tipo de pago que escribe la celda al confirmar (Débito en `total`). */
+  paymentType: PaymentType;
+  /** Valor mostrado en centavos (0 si está vacía). */
   cents: number;
+  /** Desglose de una fila de gasto; alimenta el tooltip y el `aria-label`. */
+  breakdown?: { debit: number; credit: number };
+  /** Celda enfocable pero no editable (total de una fila de gasto). */
+  readOnly?: boolean;
+  /** Columnas del `td` (ingresos y ahorros ocupan Débito y Crédito). */
+  colSpan?: number;
   pending: boolean;
   /** Último guardado rechazado por el servidor (400/404). */
   saveError?: boolean;
@@ -29,9 +51,26 @@ export interface ColumnarCellProps {
   actual?: ActualCell;
   /** Columnas del rango seleccionado que cubre esta celda. */
   selected?: boolean;
+  /** La columna del mes está seleccionada desde el encabezado. */
+  monthSelected?: boolean;
+  /** La celda está dentro del rango destino de un relleno en curso. */
+  fillTarget?: boolean;
+  /** Aloja el tirador de relleno (esquina inferior derecha de la selección). */
+  showFillHandle?: boolean;
+  onFillStart?: (e: PointerEvent<HTMLElement>) => void;
   /** Mueve el foco tras confirmar (Enter / Tab). */
-  onMove?: (rowId: string, monthKey: number, dir: MoveDirection) => void;
-  onCommit: (rowId: string, monthKey: number, cents: number) => void;
+  onMove?: (
+    rowId: string,
+    monthKey: number,
+    dir: MoveDirection,
+    slot: CellSlot
+  ) => void;
+  onCommit: (
+    rowId: string,
+    monthKey: number,
+    paymentType: PaymentType,
+    cents: number
+  ) => void;
 }
 
 function toEditText(cents: number): string {
@@ -41,11 +80,20 @@ function toEditText(cents: number): string {
 function ColumnarCellImpl({
   rowId,
   monthKey,
+  slot,
+  paymentType,
   cents,
+  breakdown,
+  readOnly,
+  colSpan,
   pending,
   saveError,
   actual,
   selected,
+  monthSelected,
+  fillTarget,
+  showFillHandle,
+  onFillStart,
   onMove,
   onCommit,
 }: ColumnarCellProps) {
@@ -59,6 +107,7 @@ function ColumnarCellImpl({
   const selectAllRef = useRef(true);
 
   const start = (initial?: string) => {
+    if (readOnly) return;
     doneRef.current = false;
     selectAllRef.current = initial === undefined;
     setText(initial ?? toEditText(cents));
@@ -88,7 +137,7 @@ function ColumnarCellImpl({
     doneRef.current = true;
     setEditing(false);
     setError(null);
-    if (next !== cents) onCommit(rowId, monthKey, next);
+    if (next !== cents) onCommit(rowId, monthKey, paymentType, next);
     return true;
   };
 
@@ -96,16 +145,30 @@ function ColumnarCellImpl({
     <td
       ref={tdRef}
       role="gridcell"
-      data-cell={`${rowId}:${monthKey}`}
+      colSpan={colSpan}
+      data-cell={domCellId(rowId, monthKey, slot)}
+      data-col-month={monthKey}
+      aria-readonly={readOnly ? true : undefined}
+      aria-label={
+        breakdown
+          ? breakdownLabel(breakdown.debit, breakdown.credit)
+          : undefined
+      }
       data-pending={pending ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
+      data-month-selected={monthSelected ? 'true' : undefined}
+      data-fill-target={fillTarget ? 'true' : undefined}
       data-save-error={saveError ? 'true' : undefined}
       title={
         saveError
           ? 'No se pudo guardar este valor'
           : pending
             ? 'No guardado'
-            : undefined
+            : readOnly
+              ? READ_ONLY_TOTAL_TITLE
+              : breakdown
+                ? breakdownLabel(breakdown.debit, breakdown.credit)
+                : undefined
       }
       tabIndex={editing ? -1 : 0}
       onClick={() => !editing && start()}
@@ -120,10 +183,14 @@ function ColumnarCellImpl({
         }
       }}
       className={cn(
-        'h-9 min-w-[7rem] cursor-cell border-b border-r p-0 text-right align-middle text-sm tabular-nums',
+        showFillHandle && 'relative',
+        'h-9 min-w-[7rem] border-b border-r p-0 text-right align-middle text-sm tabular-nums',
+        readOnly ? 'cursor-default bg-muted/30' : 'cursor-cell',
         pending && 'border border-dashed border-amber-500',
         saveError && 'border border-destructive bg-destructive/10',
-        selected && 'bg-primary/10'
+        (selected || monthSelected) && 'bg-primary/10',
+        fillTarget &&
+          'outline-dashed outline-1 -outline-offset-1 outline-primary'
       )}
     >
       {editing ? (
@@ -164,7 +231,7 @@ function ColumnarCellImpl({
                     : e.shiftKey
                       ? 'left'
                       : 'right';
-                if (onMove) onMove(rowId, monthKey, dir);
+                if (onMove) onMove(rowId, monthKey, dir, slot);
                 else tdRef.current?.focus();
               }
             }}
@@ -184,12 +251,16 @@ function ColumnarCellImpl({
         </div>
       ) : (
         <>
+          {showFillHandle && onFillStart && (
+            <FillHandle onPointerDown={onFillStart} />
+          )}
           <span className="block px-2 leading-9">
             {cents === 0 ? '' : formatCop(cents)}
           </span>
           {actual && (
             <div
               data-testid="actual-block"
+              data-compare={domCellId(rowId, monthKey, slot)}
               className="space-y-0.5 border-t border-dashed bg-muted/30 px-2 py-0.5 text-[11px] leading-4 text-muted-foreground"
             >
               <div data-testid="actual-budget" className="flex justify-between">

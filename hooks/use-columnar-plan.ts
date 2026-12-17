@@ -48,8 +48,11 @@ import {
   clearMonth as clearMonthChanges,
   copyToMonths as copyToMonthsChanges,
   duplicateMonth as duplicateMonthChanges,
+  FILL_UNDO_LABEL,
   fillRight as fillRightChanges,
+  type FillPlan,
   increaseRow as increaseRowChanges,
+  type PaymentSlots,
 } from '@/lib/columnar-plan/fill-actions';
 import {
   emptyUndoStack,
@@ -68,7 +71,10 @@ import type {
   ColumnarRow,
   ColumnarSubgroup,
   ColumnarViewState,
+  PaymentType,
+  PaymentView,
 } from '@/types/columnar-plan';
+import { parseCellKey } from '@/lib/columnar-plan/cell-key';
 import { cellKey, useColumnarAutosave } from './use-columnar-autosave';
 
 export type ColumnarPlanStatus = 'loading' | 'notFound' | 'ready' | 'error';
@@ -78,7 +84,7 @@ interface State {
   plan: ColumnarPlan | null;
   subgroups: ColumnarSubgroup[];
   rows: ColumnarRow[];
-  /** `${rowId}:${monthKey}` → centavos; ausencia = 0 */
+  /** `${rowId}:${monthKey}:${paymentType}` → centavos; ausencia = 0 */
   cells: Map<string, number>;
   error: string | null;
 }
@@ -123,7 +129,7 @@ function toCellMap(cells: ColumnarCell[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const c of cells) {
     const cents = parseDecimalToCents(c.amount);
-    if (cents) map.set(cellKey(c.rowId, c.monthKey), cents);
+    if (cents) map.set(cellKey(c.rowId, c.monthKey, c.paymentType), cents);
   }
   return map;
 }
@@ -194,10 +200,9 @@ function reducer(state: State, action: Action): State {
         rows: state.rows.map((r) => (r.id === action.row.id ? action.row : r)),
       };
     case 'ROW_REMOVED': {
-      const prefix = `${action.rowId}:`;
       const cells = new Map(state.cells);
       for (const key of Array.from(cells.keys())) {
-        if (key.startsWith(prefix)) cells.delete(key);
+        if (parseCellKey(key)?.rowId === action.rowId) cells.delete(key);
       }
       return {
         ...state,
@@ -251,9 +256,10 @@ function reducer(state: State, action: Action): State {
       if (action.removeMonthKey !== undefined || action.addCells) {
         cells = new Map(state.cells);
         if (action.removeMonthKey !== undefined) {
-          const suffix = `:${action.removeMonthKey}`;
           for (const key of Array.from(cells.keys())) {
-            if (key.endsWith(suffix)) cells.delete(key);
+            if (parseCellKey(key)?.monthKey === action.removeMonthKey) {
+              cells.delete(key);
+            }
           }
         }
         for (const [key, cents] of toCellMap(action.addCells ?? [])) {
@@ -336,12 +342,19 @@ export function useColumnarPlan(planId: string) {
 
   /** Escribe valores en memoria y los guarda como un único lote. */
   const writeBatch = useCallback(
-    (values: { rowId: string; monthKey: number; amount: number }[]) => {
+    (
+      values: {
+        rowId: string;
+        monthKey: number;
+        paymentType: PaymentType;
+        amount: number;
+      }[]
+    ) => {
       if (values.length === 0) return;
       dispatch({
         type: 'SET_CELLS',
         values: values.map((v) => ({
-          key: cellKey(v.rowId, v.monthKey),
+          key: cellKey(v.rowId, v.monthKey, v.paymentType),
           cents: v.amount,
         })),
       });
@@ -349,6 +362,7 @@ export function useColumnarPlan(planId: string) {
         values.map((v) => ({
           rowId: v.rowId,
           monthKey: v.monthKey,
+          paymentType: v.paymentType,
           amount: centsToDecimalString(v.amount),
         })),
         { immediate: true }
@@ -366,6 +380,7 @@ export function useColumnarPlan(planId: string) {
         changes.map((c) => ({
           rowId: c.rowId,
           monthKey: c.monthKey,
+          paymentType: c.paymentType,
           amount: c.after,
         }))
       );
@@ -374,15 +389,23 @@ export function useColumnarPlan(planId: string) {
   );
 
   const setCell = useCallback(
-    (rowId: string, monthKey: number, cents: number) => {
-      const before = cellsRef.current.get(cellKey(rowId, monthKey)) ?? 0;
+    (
+      rowId: string,
+      monthKey: number,
+      paymentType: PaymentType,
+      cents: number
+    ) => {
+      const key = cellKey(rowId, monthKey, paymentType);
+      const before = cellsRef.current.get(key) ?? 0;
       if (before === cents) return;
-      const change = { rowId, monthKey, before, after: cents };
+      const change = { rowId, monthKey, paymentType, before, after: cents };
       setUndo(
         pushUndo(undoRef.current, { label: 'Editar celda', changes: [change] })
       );
-      dispatch({ type: 'SET_CELL', key: cellKey(rowId, monthKey), cents });
-      enqueue([{ rowId, monthKey, amount: centsToDecimalString(cents) }]);
+      dispatch({ type: 'SET_CELL', key, cents });
+      enqueue([
+        { rowId, monthKey, paymentType, amount: centsToDecimalString(cents) },
+      ]);
     },
     [enqueue, setUndo]
   );
@@ -693,13 +716,19 @@ export function useColumnarPlan(planId: string) {
   const allRowIds = () => rowsRef.current.map((r) => r.id);
   const monthKeysRef = useRef<number[]>([]);
 
+  const applyFill = useCallback(
+    (plan: FillPlan) => applyChanges(FILL_UNDO_LABEL, plan.changes),
+    [applyChanges]
+  );
+
   const fillRight = useCallback(
-    (rowId: string, fromMonthKey: number) =>
+    (rowId: string, fromMonthKey: number, slots: PaymentSlots) =>
       applyChanges(
         'Rellenar hacia la derecha',
         fillRightChanges(
           rowId,
           fromMonthKey,
+          slots,
           monthKeysRef.current,
           cellsRef.current
         )
@@ -707,10 +736,21 @@ export function useColumnarPlan(planId: string) {
     [applyChanges]
   );
   const copyToMonths = useCallback(
-    (rowId: string, sourceMonthKey: number, targets: number[]) =>
+    (
+      rowId: string,
+      sourceMonthKey: number,
+      targets: number[],
+      slots: PaymentSlots
+    ) =>
       applyChanges(
         'Copiar a meses',
-        copyToMonthsChanges(rowId, sourceMonthKey, targets, cellsRef.current)
+        copyToMonthsChanges(
+          rowId,
+          sourceMonthKey,
+          targets,
+          slots,
+          cellsRef.current
+        )
       ),
     [applyChanges]
   );
@@ -719,12 +759,14 @@ export function useColumnarPlan(planId: string) {
       rowId: string,
       startMonthKey: number,
       basisPoints: number,
-      repeatEvery12: boolean
+      repeatEvery12: boolean,
+      slots: PaymentSlots
     ) =>
       applyChanges(
         'Incremento %',
         increaseRowChanges({
           rowId,
+          slots,
           startMonthKey,
           basisPoints,
           repeatEvery12,
@@ -780,7 +822,15 @@ export function useColumnarPlan(planId: string) {
         const after = parseDecimalToCents(c.amount) ?? 0;
         return after === 0
           ? []
-          : [{ rowId: c.rowId, monthKey: newMonthKey, before: 0, after }];
+          : [
+              {
+                rowId: c.rowId,
+                monthKey: newMonthKey,
+                paymentType: c.paymentType,
+                before: 0,
+                after,
+              },
+            ];
       });
       if (changes.length > 0) {
         setUndo(pushUndo(undoRef.current, { label: 'Duplicar mes', changes }));
@@ -810,6 +860,7 @@ export function useColumnarPlan(planId: string) {
           changes: changes.map((c) => ({
             rowId: c.rowId,
             monthKey: c.monthKey,
+            paymentType: c.paymentType,
             amount: centsToDecimalString(c.after),
           })),
           // `name` de Gastos es solo para el estado local: el servidor usa el
@@ -849,7 +900,7 @@ export function useColumnarPlan(planId: string) {
           rows: created,
           revision: res.revision,
           values: changes.map((c) => ({
-            key: cellKey(c.rowId, c.monthKey),
+            key: cellKey(c.rowId, c.monthKey, c.paymentType),
             cents: c.after,
           })),
         });
@@ -979,6 +1030,14 @@ export function useColumnarPlan(planId: string) {
     [updateViewState]
   );
 
+  const paymentView: PaymentView = viewState.paymentView ?? 'split';
+  /** Sin revisión ni deshacer: solo cambia la vista. */
+  const setPaymentView = useCallback(
+    (next: PaymentView) =>
+      updateViewState({ ...viewStateRef.current, paymentView: next }),
+    [updateViewState]
+  );
+
   const comparison = useMemo(() => {
     if (!compareWithActual || !actuals) return null;
     const categoryRowIds = new Map<string, string>();
@@ -1025,6 +1084,8 @@ export function useColumnarPlan(planId: string) {
     compareWithActual,
     setCompareWithActual,
     comparison,
+    paymentView,
+    setPaymentView,
     actualsLoading,
     actualsError,
     initialBalanceCents,
@@ -1044,6 +1105,7 @@ export function useColumnarPlan(planId: string) {
     setCell,
     applyChanges,
     fillRight,
+    applyFill,
     copyToMonths,
     increaseRow,
     clearMonth,

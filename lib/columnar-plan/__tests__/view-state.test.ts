@@ -33,6 +33,22 @@ describe('sanitizeViewState', () => {
     });
   });
 
+  it('conserva paymentView válido y lo descarta si no es split ni total', () => {
+    expect(sanitizeViewState({ paymentView: 'total' }, [], months)).toEqual({
+      paymentView: 'total',
+    });
+    expect(sanitizeViewState({ paymentView: 'split' }, [], months)).toEqual({
+      paymentView: 'split',
+    });
+    expect(
+      sanitizeViewState(
+        { paymentView: 'other' as unknown as 'split' },
+        [],
+        months
+      )
+    ).toEqual({});
+  });
+
   it('tolera un viewState vacío o indefinido', () => {
     expect(sanitizeViewState(undefined, [], months)).toEqual({});
     expect(sanitizeViewState({}, [], months)).toEqual({});

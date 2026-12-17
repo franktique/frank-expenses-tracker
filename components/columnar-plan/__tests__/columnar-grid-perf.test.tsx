@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { act, render } from '@testing-library/react';
 import { ColumnarGrid } from '@/components/columnar-plan/columnar-grid';
+import { cellKey } from '@/lib/columnar-plan/cell-key';
 import { computePlanTotals } from '@/lib/columnar-plan/calculations';
 import { monthRange, toMonthKey } from '@/lib/columnar-plan/months';
 import type { ColumnarRow } from '@/types/columnar-plan';
 
-// SC-002/SC-003 (R9): 60 meses × 80 filas; editar una celda < 200 ms.
+// 60 meses × 80 filas: hasta 9.600 celdas editables en vista dividida.
 const MONTHS = monthRange(toMonthKey(2027, 0), 60);
 const ROWS: ColumnarRow[] = Array.from({ length: 80 }, (_, i) => ({
   id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
@@ -20,7 +21,10 @@ const ROWS: ColumnarRow[] = Array.from({ length: 80 }, (_, i) => ({
 const INITIAL = (() => {
   const m = new Map<string, number>();
   for (const r of ROWS)
-    for (const mk of MONTHS) m.set(`${r.id}:${mk}`, 100_000);
+    for (const mk of MONTHS) {
+      m.set(cellKey(r.id, mk, 'debit'), 100_000);
+      if (r.section === 'expense') m.set(cellKey(r.id, mk, 'credit'), 50_000);
+    }
   return m;
 })();
 
@@ -52,6 +56,7 @@ function Harness() {
       cells={cells}
       totals={totals}
       pendingKeys={NO_PENDING}
+      paymentView="split"
       onCellChange={onCellChange}
       renderRowMenu={stableMenu}
     />
@@ -63,7 +68,9 @@ it('editar una celda en un plan 60×80 tarda < 200 ms (jsdom)', () => {
   const samples: number[] = [];
   for (let i = 0; i < 5; i++) {
     const start = performance.now();
-    act(() => setCell(`${ROWS[20 + i].id}:${MONTHS[30]}`, 200_000 + i));
+    act(() =>
+      setCell(cellKey(ROWS[20 + i].id, MONTHS[30], 'credit'), 200_000 + i)
+    );
     samples.push(performance.now() - start);
   }
   // eslint-disable-next-line no-console
@@ -74,10 +81,10 @@ it('editar una celda en un plan 60×80 tarda < 200 ms (jsdom)', () => {
   expect(median).toBeLessThan(200);
 });
 
-it('editar una celda no re-renderiza las demás filas (SC-002)', () => {
+it('editar una celda no re-renderiza las demás filas', () => {
   render(<Harness />);
   renderMenu.mockClear();
-  act(() => setCell(`${ROWS[20].id}:${MONTHS[30]}`, 777_000));
+  act(() => setCell(cellKey(ROWS[20].id, MONTHS[30], 'credit'), 777_000));
   // Solo la fila editada (y a lo sumo las de totales) vuelve a renderizar.
   expect(renderMenu.mock.calls.length).toBeLessThanOrEqual(3);
 });

@@ -33,6 +33,8 @@ const parts = [
         'app/api/card-statements',
         'app/api/credit-cards',
         'app/api/migrate-credit-card-limit',
+        'app/api/columnar-plans',
+        'app/api/migrate-columnar-payment-split',
       ],
       ['exec', 'jest', '-c', 'jest.integration.config.js'],
     ],

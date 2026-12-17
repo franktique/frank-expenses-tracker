@@ -2,6 +2,10 @@
 
 import { useState, type ReactNode } from 'react';
 import { MoreHorizontal } from 'lucide-react';
+import {
+  describeSlots,
+  type PaymentSlots,
+} from '@/lib/columnar-plan/fill-actions';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -17,21 +21,24 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
 export interface RowActionsMenuProps {
   rowName: string;
+  /** Subcolumnas que afectan las acciones por fila; se lee al abrir el menú. */
+  getSlots: () => PaymentSlots;
   onFillRight: () => void;
   onCopyToMonths: () => void;
   onIncrease: () => void;
-  /** Atajo "Duplicar mes…": actúa sobre todas las filas (FR-007a). */
+  /** Atajo "Duplicar mes…": actúa sobre todas las filas y ambas subcolumnas. */
   onDuplicateMonth: () => void;
   isHidden?: boolean;
-  /** Ocultar/Mostrar: conserva los montos (FR-010). */
+  /** Ocultar/Mostrar: conserva los montos. */
   onToggleHidden?: () => void;
-  /** Quitar la fila y sus montos; se pide confirmación (FR-011). */
+  /** Quitar la fila y sus montos; se pide confirmación. */
   onRemove?: () => void;
   /** Acciones adicionales. */
   extra?: ReactNode;
@@ -40,6 +47,7 @@ export interface RowActionsMenuProps {
 /** Botón "⋯" por fila. Solo emite callbacks; la lógica vive en el hook. */
 export function RowActionsMenu({
   rowName,
+  getSlots,
   onFillRight,
   onCopyToMonths,
   onIncrease,
@@ -50,9 +58,10 @@ export function RowActionsMenu({
   extra,
 }: RowActionsMenuProps) {
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [slots, setSlots] = useState<PaymentSlots>(['debit']);
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={(open) => open && setSlots(getSlots())}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
@@ -64,6 +73,9 @@ export function RowActionsMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+            Subcolumna: {describeSlots(slots)}
+          </DropdownMenuLabel>
           <DropdownMenuItem onSelect={onFillRight}>
             Rellenar hacia la derecha
           </DropdownMenuItem>

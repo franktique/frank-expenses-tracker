@@ -9,7 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import type { MonthKey } from '@/types/columnar-plan';
+import type { MonthKey, PaymentView } from '@/types/columnar-plan';
 import type { GridColumn } from '@/lib/columnar-plan/view-state';
 import {
   RowTotalCells,
@@ -51,9 +51,11 @@ const FOOTER_ROWS: {
 export function ColumnarTotalsFooter({
   columns,
   totals,
+  paymentView = 'total',
 }: {
   columns: GridColumn[];
   totals: PlanTotals;
+  paymentView?: PaymentView;
 }) {
   const zero = BigInt(0);
   return (
@@ -84,6 +86,7 @@ export function ColumnarTotalsFooter({
                     key={`y${col.year}`}
                     data={data}
                     year={col.year}
+                    paymentView={paymentView}
                     style={{ bottom }}
                     className="sticky z-20 border-b-0 border-t"
                   />
@@ -101,6 +104,8 @@ export function ColumnarTotalsFooter({
                   key={mk}
                   data-aggregate={def.id}
                   data-month={mk}
+                  data-col-month={mk}
+                  colSpan={paymentView === 'split' ? 2 : undefined}
                   data-negative={negative ? 'true' : undefined}
                   data-first-negative={first ? 'true' : undefined}
                   style={{ bottom }}
@@ -123,6 +128,7 @@ export function ColumnarTotalsFooter({
             })}
             <RowTotalCells
               data={data}
+              paymentView={paymentView}
               style={{ bottom }}
               className="sticky z-20 border-b-0 border-t bg-muted"
             />

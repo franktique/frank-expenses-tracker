@@ -92,20 +92,23 @@ export async function POST(request: Request, { params }: Ctx) {
                     prev.revision AS previous_revision
         ),
         copied AS (
-          INSERT INTO columnar_plan_cells (row_id, month_key, amount)
-          SELECT c.row_id, ${newKey}::int, c.amount
+          INSERT INTO columnar_plan_cells (
+            row_id, month_key, payment_type, amount
+          )
+          SELECT c.row_id, ${newKey}::int, c.payment_type, c.amount
           FROM columnar_plan_cells c
           JOIN columnar_plan_rows r ON r.id = c.row_id
           WHERE r.plan_id = ${id}
             AND c.month_key = ${body.sourceMonthKey}::int
             AND EXISTS (SELECT 1 FROM upd)
-          RETURNING row_id, month_key, amount
+          RETURNING row_id, month_key, payment_type, amount
         )
         SELECT upd.*,
           (SELECT COALESCE(
              json_agg(json_build_object(
                'rowId', copied.row_id,
                'monthKey', copied.month_key,
+               'paymentType', copied.payment_type,
                'amount', copied.amount::text)),
              '[]'::json)
            FROM copied) AS copied_cells

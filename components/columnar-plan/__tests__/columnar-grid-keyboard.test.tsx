@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { cellKey } from '@/lib/columnar-plan/cell-key';
 import { ColumnarGrid } from '@/components/columnar-plan/columnar-grid';
 import {
   EXPENSE,
@@ -32,8 +33,10 @@ function setup(props: Partial<React.ComponentProps<typeof ColumnarGrid>> = {}) {
       {...props}
     />
   );
-  const cell = (row: string, mk: number) =>
-    utils.container.querySelector<HTMLElement>(`[data-cell="${row}:${mk}"]`)!;
+  const cell = (row: string, mk: number, slot = 'debit') =>
+    utils.container.querySelector<HTMLElement>(
+      `[data-cell="${row}:${mk}:${slot}"]`
+    )!;
   return { ...utils, ...handlers, cell, user: userEvent.setup() };
 }
 
@@ -61,7 +64,12 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
     await user.keyboard('15');
     expect(screen.getByLabelText('Monto')).toHaveValue('15');
     await user.keyboard('{Enter}');
-    expect(onCellChange).toHaveBeenCalledWith(INCOME, START, 15 * PESO);
+    expect(onCellChange).toHaveBeenCalledWith(
+      INCOME,
+      START,
+      'debit',
+      15 * PESO
+    );
   });
 
   it('Enter y F2 entran con el texto seleccionado (reemplazable)', async () => {
@@ -69,7 +77,12 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
     cell(INCOME, START).focus();
     await user.keyboard('{Enter}');
     await user.keyboard('42{Enter}');
-    expect(onCellChange).toHaveBeenCalledWith(INCOME, START, 42 * PESO);
+    expect(onCellChange).toHaveBeenCalledWith(
+      INCOME,
+      START,
+      'debit',
+      42 * PESO
+    );
   });
 
   it('Enter confirma y baja; Shift+Enter sube', async () => {
@@ -78,7 +91,12 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
     await user.keyboard('{Enter}');
     await user.clear(screen.getByLabelText('Monto'));
     await user.keyboard('123{Enter}');
-    expect(onCellChange).toHaveBeenCalledWith(INCOME, START, 123 * PESO);
+    expect(onCellChange).toHaveBeenCalledWith(
+      INCOME,
+      START,
+      'debit',
+      123 * PESO
+    );
     expect(cell(EXPENSE, START)).toHaveFocus();
 
     await user.keyboard('{Shift>}{Enter}{/Shift}');
@@ -93,7 +111,12 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
     const { cell, user, onCellChange } = setup();
     cell(INCOME, START + 1).focus();
     await user.keyboard('5{Tab}');
-    expect(onCellChange).toHaveBeenCalledWith(INCOME, START + 1, 5 * PESO);
+    expect(onCellChange).toHaveBeenCalledWith(
+      INCOME,
+      START + 1,
+      'debit',
+      5 * PESO
+    );
     expect(cell(INCOME, START + 2)).toHaveFocus();
     await user.keyboard('6{Shift>}{Tab}{/Shift}');
     expect(cell(INCOME, START + 1)).toHaveFocus();
@@ -102,6 +125,8 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
   it('las flechas mueven la selección', async () => {
     const { cell, user } = setup();
     cell(EXPENSE, START + 3).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(cell(EXPENSE, START + 3, 'credit')).toHaveFocus();
     await user.keyboard('{ArrowRight}');
     expect(cell(EXPENSE, START + 4)).toHaveFocus();
     await user.keyboard('{ArrowDown}');
@@ -117,6 +142,116 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
     cell(INCOME, START).focus();
     await user.keyboard('{ArrowLeft}{ArrowUp}');
     expect(cell(INCOME, START)).toHaveFocus();
+  });
+
+  describe('posiciones Débito/Crédito', () => {
+    it('Débito ene → Crédito ene → Débito feb en una fila de gasto', async () => {
+      const { cell, user } = setup();
+      cell(EXPENSE, START, 'debit').focus();
+      await user.keyboard('{ArrowRight}');
+      expect(cell(EXPENSE, START, 'credit')).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      expect(cell(EXPENSE, START + 1, 'debit')).toHaveFocus();
+      await user.keyboard('{ArrowLeft}');
+      expect(cell(EXPENSE, START, 'credit')).toHaveFocus();
+      await user.keyboard('{ArrowLeft}');
+      expect(cell(EXPENSE, START, 'debit')).toHaveFocus();
+    });
+
+    it('Tab y Shift+Tab recorren las mismas posiciones', () => {
+      const { cell } = setup();
+      cell(EXPENSE, START, 'debit').focus();
+      fireEvent.keyDown(cell(EXPENSE, START, 'debit'), { key: 'Tab' });
+      expect(cell(EXPENSE, START, 'credit')).toHaveFocus();
+      fireEvent.keyDown(cell(EXPENSE, START, 'credit'), {
+        key: 'Tab',
+        shiftKey: true,
+      });
+      expect(cell(EXPENSE, START, 'debit')).toHaveFocus();
+    });
+
+    it('la fila de ingresos salta de mes en mes', async () => {
+      const { cell, user } = setup();
+      cell(INCOME, START).focus();
+      await user.keyboard('{ArrowRight}');
+      expect(cell(INCOME, START + 1)).toHaveFocus();
+      await user.keyboard('{ArrowLeft}');
+      expect(cell(INCOME, START)).toHaveFocus();
+    });
+
+    it('↑/↓ conservan la subcolumna al volver a una fila de gasto', async () => {
+      const { cell, user } = setup();
+      cell(EXPENSE, START, 'credit').focus();
+      await user.keyboard('{ArrowUp}');
+      expect(cell(INCOME, START)).toHaveFocus();
+      await user.keyboard('{ArrowDown}');
+      expect(cell(EXPENSE, START, 'credit')).toHaveFocus();
+      await user.keyboard('{ArrowDown}');
+      expect(cell(SAVING, START)).toHaveFocus();
+      await user.keyboard('{ArrowUp}');
+      expect(cell(EXPENSE, START, 'credit')).toHaveFocus();
+    });
+
+    it('Supr en una celda de Crédito escribe solo el Crédito', async () => {
+      const cells = scenarioCells({
+        [cellKey(EXPENSE, START, 'credit')]: 70 * PESO,
+      });
+      const { cell, user, onApplyChanges } = setup({
+        cells,
+        totals: totalsFor(cells),
+      });
+      cell(EXPENSE, START, 'credit').focus();
+      await user.keyboard('{Delete}');
+      expect(onApplyChanges).toHaveBeenCalledWith('Borrar celdas', [
+        {
+          rowId: EXPENSE,
+          monthKey: START,
+          paymentType: 'credit',
+          before: 70 * PESO,
+          after: 0,
+        },
+      ]);
+    });
+  });
+
+  describe('vista "Solo total"', () => {
+    const totalView = () => setup({ paymentView: 'total' });
+
+    it('escribir un dígito o Supr en el total de un gasto no hace nada', async () => {
+      const { cell, user, onApplyChanges, onCellChange } = totalView();
+      cell(EXPENSE, START, 'total').focus();
+      await user.keyboard('7');
+      expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument();
+      await user.keyboard('{Delete}');
+      expect(onApplyChanges).not.toHaveBeenCalled();
+      expect(onCellChange).not.toHaveBeenCalled();
+    });
+
+    it('las celdas de ingresos siguen editables', async () => {
+      const { cell, user, onApplyChanges } = totalView();
+      cell(INCOME, START, 'total').focus();
+      await user.keyboard('{Delete}');
+      expect(onApplyChanges).toHaveBeenCalledWith('Borrar celdas', [
+        {
+          rowId: INCOME,
+          monthKey: START,
+          paymentType: 'debit',
+          before: 10_000_000 * PESO,
+          after: 0,
+        },
+      ]);
+      await user.keyboard('{Enter}');
+      expect(screen.getByLabelText('Monto')).toBeInTheDocument();
+    });
+
+    it('← / → recorren un mes por paso', async () => {
+      const { cell, user } = totalView();
+      cell(EXPENSE, START, 'total').focus();
+      await user.keyboard('{ArrowRight}');
+      expect(cell(EXPENSE, START + 1, 'total')).toHaveFocus();
+    });
   });
 
   it('Esc cancela sin guardar', async () => {
@@ -136,6 +271,7 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
       {
         rowId: INCOME,
         monthKey: START,
+        paymentType: 'debit',
         before: 10_000_000 * PESO,
         after: 0,
       },
@@ -223,9 +359,27 @@ describe('Teclado de la grilla (contracts/ui.md)', () => {
       paste(cell(INCOME, START), '1.000\t2.000\nabc\t3.000');
       expect(onApplyChanges).toHaveBeenCalledTimes(1);
       const [, changes] = onApplyChanges.mock.calls[0];
-      expect(changes).toHaveLength(3);
+      // Bloque 2×2 desde Débito de Ingresos: el Crédito de ingresos se
+      // descarta y "abc" es inválido; solo quedan Débito de ingresos y
+      // Crédito de la fila de gasto.
+      expect(changes).toEqual([
+        {
+          rowId: INCOME,
+          monthKey: START,
+          paymentType: 'debit',
+          before: 1_000_000_000,
+          after: 100_000,
+        },
+        {
+          rowId: EXPENSE,
+          monthKey: START,
+          paymentType: 'credit',
+          before: 0,
+          after: 300_000,
+        },
+      ]);
       expect(screen.getByTestId('paste-result')).toHaveTextContent(
-        '3 celdas pegadas, 1 omitidas'
+        '2 celdas pegadas, 2 omitidas'
       );
     });
 

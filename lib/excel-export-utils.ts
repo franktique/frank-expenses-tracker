@@ -515,8 +515,6 @@ export function generateColumnarPlanExcel(
     const r = i + 1;
     put(r, 0, { t: 's', v: row.label });
     row.values.forEach((v, c) => putMoney(r, c + 1, v));
-    putMoney(r, row.values.length + 1, row.total);
-    putMoney(r, row.values.length + 2, row.average);
   });
 
   sheet['!ref'] = XLSX.utils.encode_range({

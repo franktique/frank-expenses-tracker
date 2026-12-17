@@ -19,7 +19,11 @@ import { IncreaseDialog } from '@/components/columnar-plan/increase-dialog';
 import { PreloadDialog } from '@/components/columnar-plan/preload-dialog';
 import type { MonthKey } from '@/types/columnar-plan';
 import { useColumnarPlan } from '@/hooks/use-columnar-plan';
-import { useRowMenuRenderer } from '@/hooks/use-row-menu-renderer';
+import {
+  useRowMenuRenderer,
+  type RowMenuDialog,
+} from '@/hooks/use-row-menu-renderer';
+import type { PaymentSlots } from '@/lib/columnar-plan/fill-actions';
 import { buildExportModel } from '@/lib/columnar-plan/export-model';
 import {
   downloadExcelFile,
@@ -27,16 +31,14 @@ import {
   generateColumnarPlanFilename,
 } from '@/lib/excel-export-utils';
 
+const DEFAULT_SLOTS: PaymentSlots = ['debit'];
+
 export default function SimularColumnarPlanPage() {
   const params = useParams<{ id: string }>();
   const planId = String(params.id);
   const gridRef = useRef<ColumnarGridHandle>(null);
   const columnar = useColumnarPlan(planId);
-  const [dialog, setDialog] = useState<
-    | { type: 'copy' | 'increase'; rowId: string; monthKey: MonthKey }
-    | { type: 'duplicate'; monthKey: MonthKey }
-    | null
-  >(null);
+  const [dialog, setDialog] = useState<RowMenuDialog | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [preloadOpen, setPreloadOpen] = useState(false);
 
@@ -46,6 +48,8 @@ export default function SimularColumnarPlanPage() {
   const renderRowMenu = useRowMenuRenderer({
     gridRef,
     monthKeys,
+    rows,
+    paymentView: columnar.paymentView,
     cells,
     fillRight,
     setRowHidden,
@@ -124,6 +128,8 @@ export default function SimularColumnarPlanPage() {
         saveStatus={columnar.saveStatus}
         saveRejected={Boolean(columnar.saveError)}
         busy={columnar.busy}
+        paymentView={columnar.paymentView}
+        onPaymentViewChange={columnar.setPaymentView}
         onSetInitialBalance={columnar.setInitialBalance}
         onAddMonth={columnar.addMonth}
         onPrependMonth={columnar.prependMonth}
@@ -191,9 +197,11 @@ export default function SimularColumnarPlanPage() {
         cells={columnar.cells}
         totals={totals}
         pendingKeys={columnar.pendingKeys}
+        paymentView={columnar.paymentView}
         onCellChange={columnar.setCell}
         errorKeys={columnar.errorKeys}
         onApplyChanges={columnar.applyChanges}
+        onApplyFill={columnar.applyFill}
         onUndo={columnar.undo}
         onRedo={columnar.redo}
         onDuplicateMonth={(mk) =>
@@ -238,10 +246,16 @@ export default function SimularColumnarPlanPage() {
         rowName={dialogRow?.name ?? ''}
         monthKeys={monthKeys}
         sourceMonthKey={dialog?.monthKey ?? monthKeys[0]}
+        slots={dialog && 'slots' in dialog ? dialog.slots : DEFAULT_SLOTS}
         onApply={(targets) =>
           dialog &&
           'rowId' in dialog &&
-          columnar.copyToMonths(dialog.rowId, dialog.monthKey, targets)
+          columnar.copyToMonths(
+            dialog.rowId,
+            dialog.monthKey,
+            targets,
+            dialog.slots
+          )
         }
       />
       <IncreaseDialog
@@ -250,10 +264,11 @@ export default function SimularColumnarPlanPage() {
         rowName={dialogRow?.name ?? ''}
         monthKeys={monthKeys}
         defaultStartMonthKey={dialog?.monthKey ?? monthKeys[0]}
+        slots={dialog && 'slots' in dialog ? dialog.slots : DEFAULT_SLOTS}
         onApply={(start, bp, repeat) =>
           dialog &&
           'rowId' in dialog &&
-          columnar.increaseRow(dialog.rowId, start, bp, repeat)
+          columnar.increaseRow(dialog.rowId, start, bp, repeat, dialog.slots)
         }
       />
       <DuplicateMonthDialog

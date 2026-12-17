@@ -15,16 +15,31 @@ const JAN = MONTHS[0];
 const FEB = MONTHS[1];
 
 const comparison: ColumnarComparison = {
-  byRowMonth: new Map([
+  byCell: new Map([
     [
-      `${EXPENSE}:${JAN}`,
+      `${EXPENSE}:${JAN}:debit`,
       { budget: 5_500_000 * 100, spent: 5_200_000 * 100, diff: 500_000 * 100 },
+    ],
+    [
+      `${EXPENSE}:${JAN}:credit`,
+      {
+        budget: 1_000_000 * 100,
+        spent: 1_200_000 * 100,
+        diff: -1_000_000 * 100,
+      },
+    ],
+    [
+      `${EXPENSE}:${JAN}:total`,
+      { budget: 6_500_000 * 100, spent: 6_400_000 * 100, diff: -500_000 * 100 },
     ],
   ]),
   incomeByMonth: new Map([[JAN, 9_800_000 * 100]]),
 };
 
-function renderGrid(comp: ColumnarComparison | null) {
+function renderGrid(
+  comp: ColumnarComparison | null,
+  paymentView: 'split' | 'total' = 'split'
+) {
   const cells = scenarioCells();
   return render(
     <ColumnarGrid
@@ -35,19 +50,22 @@ function renderGrid(comp: ColumnarComparison | null) {
       totals={totalsFor(cells)}
       pendingKeys={new Set()}
       onCellChange={jest.fn()}
+      paymentView={paymentView}
       comparison={comp}
     />
   );
 }
 
-describe('US6: comparar con real', () => {
-  it('muestra simulado + presupuesto real + gasto real + diferencia (solo lectura)', () => {
+const cellAt = (container: HTMLElement, id: string) =>
+  container.querySelector(`[data-cell="${id}"]`) as HTMLElement;
+
+describe('comparar con real', () => {
+  it('Débito muestra su simulado, presupuesto real, gasto real y diferencia (solo lectura)', () => {
     const { container } = renderGrid(comparison);
-    const td = container.querySelector(
-      `[data-cell="${EXPENSE}:${JAN}"]`
-    ) as HTMLElement;
+    const td = cellAt(container, `${EXPENSE}:${JAN}:debit`);
     expect(td.textContent).toContain('6.000.000'); // simulado
     const actual = within(td).getByTestId('actual-block');
+    expect(actual.getAttribute('data-compare')).toBe(`${EXPENSE}:${JAN}:debit`);
     expect(within(actual).getByTestId('actual-budget').textContent).toContain(
       '5.500.000'
     );
@@ -59,15 +77,48 @@ describe('US6: comparar con real', () => {
     const diff = within(actual).getByTestId('actual-diff');
     expect(diff.textContent).toContain('500.000');
     expect(diff.getAttribute('data-diff')).toBe('positive');
-    // solo lectura: sin inputs dentro del bloque
     expect(actual.querySelector('input')).toBeNull();
+  });
+
+  it('Crédito muestra su propio real, independiente de Débito', () => {
+    const { container } = renderGrid(comparison);
+    const actual = within(
+      cellAt(container, `${EXPENSE}:${JAN}:credit`)
+    ).getByTestId('actual-block');
+    expect(actual.getAttribute('data-compare')).toBe(
+      `${EXPENSE}:${JAN}:credit`
+    );
+    expect(within(actual).getByTestId('actual-budget').textContent).toContain(
+      '1.000.000'
+    );
+    expect(within(actual).getByTestId('actual-spent').textContent).toContain(
+      '1.200.000'
+    );
+    const diff = within(actual).getByTestId('actual-diff');
+    expect(diff.textContent).toContain('1.000.000');
+    expect(diff.getAttribute('data-diff')).toBe('negative');
+  });
+
+  it('en vista de solo total muestra la suma de ambas subcolumnas', () => {
+    const { container } = renderGrid(comparison, 'total');
+    const actual = within(
+      cellAt(container, `${EXPENSE}:${JAN}:total`)
+    ).getByTestId('actual-block');
+    expect(actual.getAttribute('data-compare')).toBe(`${EXPENSE}:${JAN}:total`);
+    expect(within(actual).getByTestId('actual-budget').textContent).toContain(
+      '6.500.000'
+    );
+    expect(within(actual).getByTestId('actual-spent').textContent).toContain(
+      '6.400.000'
+    );
+    expect(
+      within(actual).getByTestId('actual-diff').getAttribute('data-diff')
+    ).toBe('negative');
   });
 
   it('mes sin periodo: solo el simulado', () => {
     const { container } = renderGrid(comparison);
-    const td = container.querySelector(
-      `[data-cell="${EXPENSE}:${FEB}"]`
-    ) as HTMLElement;
+    const td = cellAt(container, `${EXPENSE}:${FEB}:debit`);
     expect(td.textContent).toContain('6.000.000');
     expect(within(td).queryByTestId('actual-block')).toBeNull();
     expect(container.querySelector(`[data-actual-income="${FEB}"]`)).toBeNull();
@@ -85,9 +136,7 @@ describe('US6: comparar con real', () => {
 
   it('las filas de ingreso y ahorro no muestran bloque real', () => {
     const { container } = renderGrid(comparison);
-    const td = container.querySelector(
-      `[data-cell="${INCOME}:${JAN}"]`
-    ) as HTMLElement;
+    const td = cellAt(container, `${INCOME}:${JAN}:debit`);
     expect(within(td).queryByTestId('actual-block')).toBeNull();
   });
 

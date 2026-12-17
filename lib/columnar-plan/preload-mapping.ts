@@ -2,7 +2,9 @@ import {
   COLUMNAR_LIMITS,
   type ColumnarRow,
   type MonthKey,
+  type PaymentType,
 } from '@/types/columnar-plan';
+import { cellKey, PAYMENT_TYPES } from './cell-key';
 import { parseDecimalToCents } from './money';
 import { normalizeName } from './names';
 import type { CellChangeRecord } from './undo-stack';
@@ -11,15 +13,30 @@ export const MAIN_INCOME_NAME = 'Ingreso principal';
 
 export type PreloadMode = 'replace' | 'fillEmpty';
 
+/** Montos de una fila por subcolumna, en centavos. */
+export interface SlotAmounts {
+  debit: number;
+  credit: number;
+}
+
 /** Fuente ya normalizada; los montos están en centavos. */
 export interface PreloadSource {
-  categories: { categoryId: string; categoryName: string; amount: number }[];
+  categories: {
+    categoryId: string;
+    categoryName: string;
+    amounts: SlotAmounts;
+  }[];
   incomes: { name: string; amount: number }[];
 }
 
 /** Respuesta de `GET …/preload-source` (montos decimales como string). */
 export interface PreloadSourceResponse {
-  categories: { categoryId: string; categoryName: string; amount: string }[];
+  categories: {
+    categoryId: string;
+    categoryName: string;
+    debit: string;
+    credit: string;
+  }[];
   incomes: { name: string; amount: string }[];
 }
 
@@ -31,7 +48,8 @@ export interface PreloadPreviewItem {
   key: string;
   section: 'income' | 'expense';
   sourceLabel: string;
-  amount: number;
+  /** Los ingresos solo usan Débito; su Crédito es siempre 0. */
+  amounts: SlotAmounts;
   target: PreloadTarget;
   include: boolean;
 }
@@ -52,7 +70,11 @@ export interface PreloadChanges {
 export function parsePreloadSource(r: PreloadSourceResponse): PreloadSource {
   const cents = (s: string) => parseDecimalToCents(s) ?? 0;
   return {
-    categories: r.categories.map((c) => ({ ...c, amount: cents(c.amount) })),
+    categories: r.categories.map((c) => ({
+      categoryId: c.categoryId,
+      categoryName: c.categoryName,
+      amounts: { debit: cents(c.debit), credit: cents(c.credit) },
+    })),
     incomes: r.incomes.map((i) => ({ ...i, amount: cents(i.amount) })),
   };
 }
@@ -96,7 +118,7 @@ export function buildPreloadPreview(
           key: 'income:group',
           section: 'income',
           sourceLabel: `Todos los ingresos (${source.incomes.length})`,
-          amount: total,
+          amounts: { debit: total, credit: 0 },
           target: first
             ? existing(first)
             : { kind: 'new', name: MAIN_INCOME_NAME },
@@ -130,7 +152,7 @@ export function buildPreloadPreview(
         key: `income:${key}`,
         section: 'income',
         sourceLabel: inc.label,
-        amount: inc.amount,
+        amounts: { debit: inc.amount, credit: 0 },
         target: row ? existing(row) : { kind: 'new', name: inc.display },
         include: true,
       });
@@ -147,12 +169,13 @@ export function buildPreloadPreview(
     if (seenCategories.has(cat.categoryId)) continue;
     seenCategories.add(cat.categoryId);
     const row = rowByCategory.get(cat.categoryId);
-    if (!row && cat.amount === 0) continue;
+    const { debit, credit } = cat.amounts;
+    if (!row && debit === 0 && credit === 0) continue;
     items.push({
       key: `expense:${cat.categoryId}`,
       section: 'expense',
       sourceLabel: cat.categoryName,
-      amount: cat.amount,
+      amounts: { debit, credit },
       target: row
         ? existing(row)
         : {
@@ -200,36 +223,44 @@ function unmatchedRows(
   );
 }
 
-/** Filas que el modo "Reemplazar todo" dejará en 0 por no venir en el origen. */
-export function countUnmatchedRows(
-  preview: PreloadPreview,
-  planRows: readonly ColumnarRow[]
-): number {
-  return unmatchedRows(preview, planRows).length;
+/** Subcolumnas que la precarga escribe: Gastos ambas, Ingresos solo Débito. */
+const slotsOf = (section: 'income' | 'expense'): readonly PaymentType[] =>
+  section === 'expense' ? PAYMENT_TYPES : ['debit'];
+
+/**
+ * Celdas con valor que los cambios dejan en 0 (en Reemplazar también las de
+ * filas sin origen).
+ */
+export function countCellsToZero(changes: readonly CellChangeRecord[]): number {
+  return changes.filter((c) => c.before > 0 && c.after === 0).length;
 }
 
 const cellValue = (
   cells: ReadonlyMap<string, number>,
   rowId: string,
-  mk: number
-) => cells.get(`${rowId}:${mk}`) ?? 0;
+  mk: MonthKey,
+  paymentType: PaymentType
+) => cells.get(cellKey(rowId, mk, paymentType)) ?? 0;
 
 function pushCell(
   out: CellChangeRecord[],
   rowId: string,
   monthKey: MonthKey,
+  paymentType: PaymentType,
   before: number,
   after: number,
   mode: PreloadMode
 ) {
   if (before === after) return;
   if (mode === 'fillEmpty' && before !== 0) return;
-  out.push({ rowId, monthKey, before, after });
+  out.push({ rowId, monthKey, paymentType, before, after });
 }
 
 /**
- * Cambios de celdas y filas a crear. Las filas ocultas se escriben igual
- * (FR-007a) y sin des-ocultarse; Ahorros nunca se toca.
+ * Cambios de celdas y filas a crear. Cada subcolumna se evalúa por separado:
+ * Reemplazar escribe el valor de la fuente (un 0 borra) y Solo vacías solo
+ * llena las que están en 0. Las filas ocultas se escriben sin des-ocultarse;
+ * Ahorros nunca se toca.
  */
 export function buildPreloadChanges(
   preview: PreloadPreview,
@@ -260,20 +291,33 @@ export function buildPreloadChanges(
       );
     }
     for (const mk of months) {
-      pushCell(
-        changes,
-        rowId,
-        mk,
-        cellValue(cells, rowId, mk),
-        item.amount,
-        mode
-      );
+      for (const slot of slotsOf(item.section)) {
+        pushCell(
+          changes,
+          rowId,
+          mk,
+          slot,
+          cellValue(cells, rowId, mk, slot),
+          item.amounts[slot],
+          mode
+        );
+      }
     }
   }
   if (mode === 'replace') {
     for (const r of unmatchedRows(preview, planRows)) {
       for (const mk of months) {
-        pushCell(changes, r.id, mk, cellValue(cells, r.id, mk), 0, mode);
+        for (const slot of slotsOf(r.section as 'income' | 'expense')) {
+          pushCell(
+            changes,
+            r.id,
+            mk,
+            slot,
+            cellValue(cells, r.id, mk, slot),
+            0,
+            mode
+          );
+        }
       }
     }
   }
@@ -292,14 +336,17 @@ export function buildMonthCopyChanges(
   for (const mk of targetMonthKeys) {
     if (mk === sourceMonthKey) continue;
     for (const rowId of allRowIds) {
-      pushCell(
-        out,
-        rowId,
-        mk,
-        cellValue(cells, rowId, mk),
-        cellValue(cells, rowId, sourceMonthKey),
-        mode
-      );
+      for (const slot of PAYMENT_TYPES) {
+        pushCell(
+          out,
+          rowId,
+          mk,
+          slot,
+          cellValue(cells, rowId, mk, slot),
+          cellValue(cells, rowId, sourceMonthKey, slot),
+          mode
+        );
+      }
     }
   }
   return out;

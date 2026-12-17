@@ -1,9 +1,14 @@
-import { COLUMNAR_LIMITS, type MonthKey } from '@/types/columnar-plan';
+import {
+  COLUMNAR_LIMITS,
+  type MonthKey,
+  type PaymentType,
+} from '@/types/columnar-plan';
 
 /** Un cambio de celda en centavos. */
 export interface CellChangeRecord {
   rowId: string;
   monthKey: MonthKey;
+  paymentType: PaymentType;
   before: number;
   after: number;
 }
@@ -21,7 +26,14 @@ export interface UndoStack {
 export interface UndoApply {
   stack: UndoStack;
   /** Valores a escribir (null si no había nada que deshacer/rehacer). */
-  apply: { rowId: string; monthKey: MonthKey; amount: number }[] | null;
+  apply:
+    | {
+        rowId: string;
+        monthKey: MonthKey;
+        paymentType: PaymentType;
+        amount: number;
+      }[]
+    | null;
   step: UndoStep | null;
 }
 
@@ -41,6 +53,7 @@ export function undo(stack: UndoStack): UndoApply {
     apply: step.changes.map((c) => ({
       rowId: c.rowId,
       monthKey: c.monthKey,
+      paymentType: c.paymentType,
       amount: c.before,
     })),
     step,
@@ -55,6 +68,7 @@ export function redo(stack: UndoStack): UndoApply {
     apply: step.changes.map((c) => ({
       rowId: c.rowId,
       monthKey: c.monthKey,
+      paymentType: c.paymentType,
       amount: c.after,
     })),
     step,

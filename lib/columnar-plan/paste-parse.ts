@@ -1,4 +1,10 @@
-import { COLUMNAR_LIMITS } from '@/types/columnar-plan';
+import {
+  COLUMNAR_LIMITS,
+  type ColumnarRow,
+  type PaymentView,
+} from '@/types/columnar-plan';
+import { cellKey } from './cell-key';
+import { resolveCell, type GridPosition } from './grid-positions';
 import type { CellChangeRecord } from './undo-stack';
 
 export type ParsedAmount =
@@ -114,15 +120,23 @@ export interface PastePlan {
 }
 
 /**
- * Coloca el bloque desde el ancla sobre las filas visibles y editables (en
- * orden) y las columnas de meses. Lo que excede la grilla se descarta.
+ * Coloca el bloque desde el ancla sobre las filas visibles (en orden) y las
+ * posiciones visibles de la grilla: la columna `j` del bloque cae en
+ * `positions[c0 + j]`, así que las subcolumnas ocultas y los años colapsados
+ * no reciben valores. Las posiciones no editables (Crédito de ingresos y
+ * ahorros, Total de gastos) y lo que excede la grilla se descartan y cuentan
+ * como omitidos.
  */
 export function planPaste(
   block: string[][],
-  anchor: { rowId: string; monthKey: number },
-  visibleRowIds: readonly string[],
-  monthKeys: readonly number[],
-  opts: { cells: ReadonlyMap<string, number>; allRowIds?: readonly string[] }
+  anchor: { rowId: string } & GridPosition,
+  rows: readonly Pick<ColumnarRow, 'id' | 'section'>[],
+  positions: readonly GridPosition[],
+  opts: {
+    cells: ReadonlyMap<string, number>;
+    paymentView: PaymentView;
+    allRowIds?: readonly string[];
+  }
 ): PastePlan {
   const result: PastePlan = {
     changes: [],
@@ -130,8 +144,10 @@ export function planPaste(
     skipped: 0,
     skippedHiddenOrCollapsed: false,
   };
-  const r0 = visibleRowIds.indexOf(anchor.rowId);
-  const c0 = monthKeys.indexOf(anchor.monthKey);
+  const r0 = rows.findIndex((r) => r.id === anchor.rowId);
+  const c0 = positions.findIndex(
+    (p) => p.monthKey === anchor.monthKey && p.slot === anchor.slot
+  );
   if (r0 < 0 || c0 < 0) return result;
 
   let lastRowIdx = r0;
@@ -139,25 +155,35 @@ export function planPaste(
     line.forEach((raw, j) => {
       const parsed = parsePastedAmount(raw);
       if ('empty' in parsed) return;
-      const rowId = visibleRowIds[r0 + i];
-      const monthKey = monthKeys[c0 + j];
-      if (rowId === undefined || monthKey === undefined || !parsed.ok) {
+      const row = rows[r0 + i];
+      const position = positions[c0 + j];
+      const target =
+        row && position && resolveCell(row, position, opts.paymentView);
+      if (!target || !target.editable || !parsed.ok) {
         result.skipped += 1;
         return;
       }
       lastRowIdx = Math.max(lastRowIdx, r0 + i);
       result.pasted += 1;
-      const before = opts.cells.get(`${rowId}:${monthKey}`) ?? 0;
+      const paymentType = target.storage[0];
+      const before =
+        opts.cells.get(cellKey(row.id, target.monthKey, paymentType)) ?? 0;
       if (before !== parsed.cents) {
-        result.changes.push({ rowId, monthKey, before, after: parsed.cents });
+        result.changes.push({
+          rowId: row.id,
+          monthKey: target.monthKey,
+          paymentType,
+          before,
+          after: parsed.cents,
+        });
       }
     });
   });
 
   if (opts.allRowIds) {
-    const visible = new Set(visibleRowIds);
+    const visible = new Set(rows.map((r) => r.id));
     const from = opts.allRowIds.indexOf(anchor.rowId);
-    const to = opts.allRowIds.indexOf(visibleRowIds[lastRowIdx]);
+    const to = opts.allRowIds.indexOf(rows[lastRowIdx].id);
     if (from >= 0 && to >= from) {
       result.skippedHiddenOrCollapsed = opts.allRowIds
         .slice(from, to + 1)

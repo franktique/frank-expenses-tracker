@@ -22,7 +22,7 @@ import { formatMonthLabel, periodToMonthKey } from '@/lib/columnar-plan/months';
 import {
   buildMonthCopyChanges,
   buildPreloadChanges,
-  countUnmatchedRows,
+  countCellsToZero,
   buildPreloadPreview,
   countNewRows,
   parsePreloadSource,
@@ -47,7 +47,19 @@ export interface PreloadDialogProps {
   onApply: (input: PreloadApplyInput) => void;
 }
 
-type SourceType = 'simulation' | 'period' | 'month';
+type SourceType = 'period' | 'period_actuals' | 'simulation' | 'month';
+
+const SOURCE_TYPE_OPTIONS: { value: SourceType; label: string }[] = [
+  { value: 'period', label: 'Presupuesto de un periodo' },
+  { value: 'period_actuals', label: 'Gastos reales de un periodo' },
+  { value: 'simulation', label: 'Simulación' },
+  { value: 'month', label: 'Otro mes del mismo plan' },
+];
+
+const zeroedNotice = (n: number) =>
+  n === 1
+    ? '1 celda con valor quedará en 0'
+    : `${n} celdas con valor quedarán en 0`;
 
 const selectClass =
   'h-9 w-full rounded-md border border-input bg-background px-2 text-sm';
@@ -157,36 +169,44 @@ export function PreloadDialog({
     return monthKeys.filter((mk) => mk >= a && mk <= b);
   }, [monthKeys, from, to]);
 
+  // Los mismos cambios alimentan el aviso y `onApply`, así que la cuenta
+  // de celdas que quedan en 0 coincide con lo que se aplica.
+  const built = useMemo<PreloadApplyInput | null>(() => {
+    if (type === 'month') {
+      if (sourceId === '') return null;
+      return {
+        label: 'Precargar mes',
+        changes: buildMonthCopyChanges(
+          Number(sourceId),
+          targetMonths,
+          rows.map((r) => r.id),
+          cells,
+          mode
+        ),
+        createRows: [],
+      };
+    }
+    if (!preview) return null;
+    return {
+      label: 'Precargar',
+      ...buildPreloadChanges(
+        preview,
+        targetMonths,
+        mode,
+        cells,
+        undefined,
+        rows
+      ),
+    };
+  }, [type, sourceId, preview, targetMonths, mode, cells, rows]);
+
   const newRows = preview ? countNewRows(preview) : 0;
-  const zeroedRows =
-    preview && mode === 'replace' ? countUnmatchedRows(preview, rows) : 0;
+  const zeroedCells = built ? countCellsToZero(built.changes) : 0;
   const rangeInvalid = targetMonths.length === 0;
-  const ready =
-    !rangeInvalid && (type === 'month' ? sourceId !== '' : preview !== null);
+  const ready = !rangeInvalid && built !== null;
 
   const apply = () => {
-    if (type === 'month') {
-      const changes = buildMonthCopyChanges(
-        Number(sourceId),
-        targetMonths,
-        rows.map((r) => r.id),
-        cells,
-        mode
-      );
-      onApply({ label: 'Precargar mes', changes, createRows: [] });
-    } else if (preview) {
-      onApply({
-        label: 'Precargar',
-        ...buildPreloadChanges(
-          preview,
-          targetMonths,
-          mode,
-          cells,
-          undefined,
-          rows
-        ),
-      });
-    }
+    if (built) onApply(built);
     onOpenChange(false);
   };
 
@@ -198,8 +218,9 @@ export function PreloadDialog({
         <DialogHeader>
           <DialogTitle>Precargar meses</DialogTitle>
           <DialogDescription>
-            Llena los meses elegidos desde una simulación, un periodo real u
-            otro mes del plan. Incluye las filas ocultas.
+            Llena los meses elegidos desde el presupuesto o los gastos reales de
+            un periodo, una simulación u otro mes del plan. Incluye las filas
+            ocultas.
           </DialogDescription>
         </DialogHeader>
 
@@ -207,6 +228,7 @@ export function PreloadDialog({
           <label className="space-y-1 text-sm">
             <span>Tipo de fuente</span>
             <select
+              data-testid="preload-source-type"
               className={selectClass}
               value={type}
               onChange={(e) => {
@@ -214,9 +236,11 @@ export function PreloadDialog({
                 setSourceId('');
               }}
             >
-              <option value="simulation">Simulación</option>
-              <option value="period">Periodo real</option>
-              <option value="month">Otro mes del plan</option>
+              {SOURCE_TYPE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
             </select>
           </label>
           <label className="space-y-1 text-sm">
@@ -233,7 +257,7 @@ export function PreloadDialog({
                     {s.name}
                   </option>
                 ))}
-              {type === 'period' &&
+              {(type === 'period' || type === 'period_actuals') &&
                 periods.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({formatMonthLabel(periodToMonthKey(p))})
@@ -342,6 +366,10 @@ export function PreloadDialog({
           </p>
         )}
 
+        {zeroedCells > 0 && (
+          <p className="text-xs text-amber-600">{zeroedNotice(zeroedCells)}</p>
+        )}
+
         {preview && (
           <div className="space-y-2">
             <table className="w-full text-sm">
@@ -349,7 +377,8 @@ export function PreloadDialog({
                 <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="py-1">Origen</th>
                   <th>Destino</th>
-                  <th className="text-right">Monto</th>
+                  <th className="text-right">Débito</th>
+                  <th className="text-right">Crédito</th>
                 </tr>
               </thead>
               <tbody>
@@ -388,23 +417,32 @@ export function PreloadDialog({
                         </label>
                       )}
                     </td>
-                    <td className="text-right tabular-nums">
-                      {formatCop(item.amount)}
-                    </td>
+                    {item.section === 'income' ? (
+                      <td
+                        colSpan={2}
+                        data-preload-amount={`${item.key}:debit`}
+                        className="text-right tabular-nums"
+                      >
+                        {formatCop(item.amounts.debit)}
+                      </td>
+                    ) : (
+                      (['debit', 'credit'] as const).map((slot) => (
+                        <td
+                          key={slot}
+                          data-preload-amount={`${item.key}:${slot}`}
+                          className="text-right tabular-nums"
+                        >
+                          {formatCop(item.amounts[slot])}
+                        </td>
+                      ))
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
             {preview.items.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                La fuente no tiene valores para precargar.
-              </p>
-            )}
-            {zeroedRows > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {zeroedRows === 1
-                  ? '1 fila sin origen quedará en 0'
-                  : `${zeroedRows} filas sin origen quedarán en 0`}
+                No hay valores que aplicar
               </p>
             )}
             {newRows > 0 && (

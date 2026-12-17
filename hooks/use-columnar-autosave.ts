@@ -2,12 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { putCells } from '@/lib/columnar-plan/api-client';
+import { cellKey } from '@/lib/columnar-plan/cell-key';
+import type { PaymentType } from '@/types/columnar-plan';
+
+export { cellKey };
 
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 export interface CellChange {
   rowId: string;
   monthKey: number;
+  paymentType: PaymentType;
   amount: string;
 }
 
@@ -25,16 +30,13 @@ function classifyError(e: unknown): 'retry' | 'conflict' | 'fatal' {
   return 'fatal';
 }
 
-export const cellKey = (rowId: string, monthKey: number) =>
-  `${rowId}:${monthKey}`;
-
 interface Options {
   planId: string;
   initialRevision?: number;
 }
 
 /**
- * Cola de guardado por (rowId, monthKey) con debounce, reintentos con
+ * Cola de guardado por (rowId, monthKey, paymentType) con debounce, reintentos con
  * backoff exponencial y detección de cambios hechos por otra instancia
  * (R5, R10).
  */
@@ -130,7 +132,11 @@ export function useColumnarAutosave({ planId, initialRevision = 0 }: Options) {
           changes: batch,
         });
         for (const change of batch) {
-          const key = cellKey(change.rowId, change.monthKey);
+          const key = cellKey(
+            change.rowId,
+            change.monthKey,
+            change.paymentType
+          );
           // Si cambió mientras se enviaba, sigue pendiente.
           if (queueRef.current.get(key) === change) {
             queueRef.current.delete(key);
@@ -158,7 +164,11 @@ export function useColumnarAutosave({ planId, initialRevision = 0 }: Options) {
           // 400/404: el lote no se reintenta; sus celdas quedan en error.
           const failed = new Set<string>();
           for (const change of batch) {
-            const key = cellKey(change.rowId, change.monthKey);
+            const key = cellKey(
+              change.rowId,
+              change.monthKey,
+              change.paymentType
+            );
             failed.add(key);
             if (queueRef.current.get(key) === change) {
               queueRef.current.delete(key);
@@ -230,12 +240,16 @@ export function useColumnarAutosave({ planId, initialRevision = 0 }: Options) {
     (changes: CellChange[], opts: { immediate?: boolean } = {}) => {
       if (changes.length === 0) return;
       for (const change of changes) {
-        queueRef.current.set(cellKey(change.rowId, change.monthKey), change);
+        queueRef.current.set(
+          cellKey(change.rowId, change.monthKey, change.paymentType),
+          change
+        );
       }
       setErrorKeys((prev) => {
         if (prev.size === 0) return prev;
         const next = new Set(prev);
-        for (const c of changes) next.delete(cellKey(c.rowId, c.monthKey));
+        for (const c of changes)
+          next.delete(cellKey(c.rowId, c.monthKey, c.paymentType));
         if (next.size === 0) setErrorMessage(null);
         return next.size === prev.size ? prev : next;
       });

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ColumnarGrid } from '@/components/columnar-plan/columnar-grid';
 import { computePlanTotals } from '@/lib/columnar-plan/calculations';
+import { cellKey } from '@/lib/columnar-plan/cell-key';
 import { monthRange, toMonthKey } from '@/lib/columnar-plan/months';
 import type { ColumnarRow } from '@/types/columnar-plan';
 
@@ -45,13 +46,16 @@ export const ROWS: ColumnarRow[] = [
   },
 ];
 
-/** Escenario de US1: 10M / 6M / 1M cada mes (en centavos). */
+/**
+ * Escenario base: 10M / 6M / 1M cada mes (en centavos), todo en Débito. Las
+ * claves de `overrides` usan `cellKey`.
+ */
 export function scenarioCells(overrides: Record<string, number> = {}) {
   const cells = new Map<string, number>();
   for (const mk of MONTHS) {
-    cells.set(`${INCOME}:${mk}`, 10_000_000 * 100);
-    cells.set(`${EXPENSE}:${mk}`, 6_000_000 * 100);
-    cells.set(`${SAVING}:${mk}`, 1_000_000 * 100);
+    cells.set(cellKey(INCOME, mk, 'debit'), 10_000_000 * 100);
+    cells.set(cellKey(EXPENSE, mk, 'debit'), 6_000_000 * 100);
+    cells.set(cellKey(SAVING, mk, 'debit'), 1_000_000 * 100);
   }
   for (const [k, v] of Object.entries(overrides)) cells.set(k, v);
   return cells;
@@ -85,8 +89,10 @@ export function GridHarness({
       cells={cells}
       totals={totals}
       pendingKeys={pendingKeys ?? new Set()}
-      onCellChange={(rowId, monthKey, cents) =>
-        setCells((prev) => new Map(prev).set(`${rowId}:${monthKey}`, cents))
+      onCellChange={(rowId, monthKey, paymentType, cents) =>
+        setCells((prev) =>
+          new Map(prev).set(cellKey(rowId, monthKey, paymentType), cents)
+        )
       }
     />
   );

@@ -81,6 +81,8 @@ describe('POST /api/columnar-plans/[id]/duplicate', () => {
     expect(text).toContain('INSERT INTO columnar_plan_subgroups');
     expect(text).toContain('INSERT INTO columnar_plan_rows');
     expect(text).toContain('INSERT INTO columnar_plan_cells');
+    expect(text).toMatch(/row_id, month_key, payment_type, amount/);
+    expect(text).toMatch(/c\.month_key, c\.payment_type, c\.amount/);
     expect(text).toMatch(/is_hidden/);
     // IDs nuevos para filas y subgrupos; el plan nuevo es distinto del origen.
     expect(text).toContain('gen_random_uuid()');

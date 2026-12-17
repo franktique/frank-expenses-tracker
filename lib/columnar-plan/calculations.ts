@@ -4,27 +4,38 @@ import type {
   MonthKey,
   PlanSection,
 } from '@/types/columnar-plan';
+import { cellKey, PAYMENT_TYPES } from './cell-key';
 import { fromMonthKey } from './months';
 
 export interface PlanTotalsInput {
   monthKeys: MonthKey[];
   rows: ColumnarRow[];
   subgroups: ColumnarSubgroup[];
-  /** `${rowId}:${monthKey}` → centavos; ausencia = 0 */
+  /** `cellKey(rowId, monthKey, paymentType)` → centavos; ausencia = 0 */
   cells: Map<string, number>;
   initialBalance: number | bigint;
 }
 
 type ByMonth = Record<MonthKey, bigint>;
+type ByPayment = { debit: ByMonth; credit: ByMonth };
 
 export interface PlanTotals {
+  /** `expense` es el total (débito + crédito). */
   bySection: Record<PlanSection, ByMonth>;
+  /** Total (débito + crédito) por subgrupo. */
   bySubgroup: Record<string, ByMonth>;
+  expenseByPayment: ByPayment;
+  bySubgroupByPayment: Record<string, ByPayment>;
+  /** Neto = ingresos − gastos en débito − ahorros; el crédito no lo reduce. */
   net: ByMonth;
   cumulativeBalance: ByMonth;
   cumulativeSavings: ByMonth;
   availablePlusSaved: ByMonth;
-  /** id de fila o agregado (`income`, `subgroup:<id>`, `net`, `cumulative`…) → año → total */
+  /**
+   * id de fila o agregado (`income`, `subgroup:<id>`, `net`, `cumulative`…) →
+   * año → total. Las filas de gasto, `subgroup:<id>` y `expense` suman además
+   * `"<id>:debit"` y `"<id>:credit"`.
+   */
   yearTotals: Record<string, Record<number, bigint>>;
   rowTotal: Record<string, bigint>;
   /** null en filas de saldo (FR-015a); redondeado alejándose de cero */
@@ -34,6 +45,8 @@ export interface PlanTotals {
 
 const ZERO = BigInt(0);
 const TWO = BigInt(2);
+
+const emptyByPayment = (): ByPayment => ({ debit: {}, credit: {} });
 
 function averageAwayFromZero(total: bigint, n: number): bigint {
   const d = BigInt(n);
@@ -54,7 +67,12 @@ export function computePlanTotals(input: PlanTotalsInput): PlanTotals {
     saving: {},
   };
   const bySubgroup: PlanTotals['bySubgroup'] = {};
-  for (const sg of input.subgroups) bySubgroup[sg.id] = {};
+  const bySubgroupByPayment: PlanTotals['bySubgroupByPayment'] = {};
+  const expenseByPayment = emptyByPayment();
+  for (const sg of input.subgroups) {
+    bySubgroup[sg.id] = {};
+    bySubgroupByPayment[sg.id] = emptyByPayment();
+  }
   const net: ByMonth = {};
   const cumulativeBalance: ByMonth = {};
   const cumulativeSavings: ByMonth = {};
@@ -68,34 +86,58 @@ export function computePlanTotals(input: PlanTotalsInput): PlanTotals {
     bySection.income[mk] = ZERO;
     bySection.expense[mk] = ZERO;
     bySection.saving[mk] = ZERO;
-    for (const id of Object.keys(bySubgroup)) bySubgroup[id][mk] = ZERO;
+    expenseByPayment.debit[mk] = ZERO;
+    expenseByPayment.credit[mk] = ZERO;
+    for (const id of Object.keys(bySubgroup)) {
+      bySubgroup[id][mk] = ZERO;
+      bySubgroupByPayment[id].debit[mk] = ZERO;
+      bySubgroupByPayment[id].credit[mk] = ZERO;
+    }
   }
 
   // Filas: total, años y agregados por sección/subgrupo (solo visibles).
   for (const row of rows) {
     const years: Record<number, bigint> = {};
+    const yearsByPayment = { debit: {}, credit: {} } as Record<
+      'debit' | 'credit',
+      Record<number, bigint>
+    >;
+    const totalByPayment = { debit: ZERO, credit: ZERO };
     let total = ZERO;
     for (const mk of monthKeys) {
-      const cents = cells.get(`${row.id}:${mk}`);
-      if (!cents) continue;
-      const v = BigInt(cents);
-      total += v;
       const year = fromMonthKey(mk).year;
-      years[year] = (years[year] ?? ZERO) + v;
-      if (!row.isHidden) {
-        bySection[row.section][mk] += v;
-        if (
-          row.section === 'expense' &&
-          row.subgroupId &&
-          bySubgroup[row.subgroupId]
-        ) {
-          bySubgroup[row.subgroupId][mk] += v;
+      for (const pt of PAYMENT_TYPES) {
+        const cents = cells.get(cellKey(row.id, mk, pt));
+        if (!cents) continue;
+        const v = BigInt(cents);
+        total += v;
+        years[year] = (years[year] ?? ZERO) + v;
+        totalByPayment[pt] += v;
+        yearsByPayment[pt][year] = (yearsByPayment[pt][year] ?? ZERO) + v;
+        if (!row.isHidden) {
+          bySection[row.section][mk] += v;
+          if (row.section === 'expense') {
+            expenseByPayment[pt][mk] += v;
+            if (row.subgroupId && bySubgroup[row.subgroupId]) {
+              bySubgroup[row.subgroupId][mk] += v;
+              bySubgroupByPayment[row.subgroupId][pt][mk] += v;
+            }
+          }
         }
       }
     }
     yearTotals[row.id] = years;
     rowTotal[row.id] = total;
     rowAverage[row.id] = n > 0 ? averageAwayFromZero(total, n) : ZERO;
+    if (row.section === 'expense') {
+      for (const pt of PAYMENT_TYPES) {
+        const id = `${row.id}:${pt}`;
+        yearTotals[id] = yearsByPayment[pt];
+        rowTotal[id] = totalByPayment[pt];
+        rowAverage[id] =
+          n > 0 ? averageAwayFromZero(totalByPayment[pt], n) : ZERO;
+      }
+    }
   }
 
   // Netos y acumulados.
@@ -104,7 +146,7 @@ export function computePlanTotals(input: PlanTotalsInput): PlanTotals {
   let firstNegativeMonthKey: MonthKey | null = null;
   for (const mk of monthKeys) {
     const monthNet =
-      bySection.income[mk] - bySection.expense[mk] - bySection.saving[mk];
+      bySection.income[mk] - expenseByPayment.debit[mk] - bySection.saving[mk];
     net[mk] = monthNet;
     balance += monthNet;
     savings += bySection.saving[mk];
@@ -127,7 +169,7 @@ export function computePlanTotals(input: PlanTotalsInput): PlanTotals {
       bySubgroup[id],
     ]),
   ];
-  for (const [id, series] of flow) {
+  const addSeries = (id: string, series: ByMonth) => {
     const years: Record<number, bigint> = {};
     let total = ZERO;
     for (const mk of monthKeys) {
@@ -139,6 +181,13 @@ export function computePlanTotals(input: PlanTotalsInput): PlanTotals {
     yearTotals[id] = years;
     rowTotal[id] = total;
     rowAverage[id] = n > 0 ? averageAwayFromZero(total, n) : ZERO;
+  };
+  for (const [id, series] of flow) addSeries(id, series);
+  for (const pt of PAYMENT_TYPES) {
+    addSeries(`expense:${pt}`, expenseByPayment[pt]);
+    for (const id of Object.keys(bySubgroupByPayment)) {
+      addSeries(`subgroup:${id}:${pt}`, bySubgroupByPayment[id][pt]);
+    }
   }
 
   // Filas de saldo: valor al cierre; sin promedio (FR-015a).
@@ -158,6 +207,8 @@ export function computePlanTotals(input: PlanTotalsInput): PlanTotals {
   return {
     bySection,
     bySubgroup,
+    expenseByPayment,
+    bySubgroupByPayment,
     net,
     cumulativeBalance,
     cumulativeSavings,

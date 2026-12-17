@@ -8,6 +8,13 @@ export type PlanSection = 'income' | 'expense' | 'saving';
 
 export const PLAN_SECTIONS = ['income', 'expense', 'saving'] as const;
 
+export const PAYMENT_TYPES = ['debit', 'credit'] as const;
+
+export type PaymentType = (typeof PAYMENT_TYPES)[number];
+
+/** 'split' muestra Débito y Crédito por mes; 'total' solo el total del mes. */
+export type PaymentView = 'split' | 'total';
+
 export const COLUMNAR_LIMITS = {
   PLAN_NAME_MAX: 80,
   NAME_MAX: 60,
@@ -34,6 +41,7 @@ export interface ColumnarViewState {
   collapsedSubgroupIds?: string[];
   collapsedYears?: number[];
   compareWithActual?: boolean;
+  paymentView?: PaymentView;
 }
 
 export interface ColumnarPlan extends ColumnarPlanSummary {
@@ -63,6 +71,7 @@ export interface ColumnarRow {
 export interface ColumnarCell {
   rowId: string;
   monthKey: MonthKey;
+  paymentType: PaymentType;
   amount: string;
 }
 
@@ -109,6 +118,8 @@ const monthKeySchema = z.number().int();
 const revisionSchema = z.number().int().min(0);
 const uuid = z.string().uuid();
 
+export const paymentTypeSchema = z.enum(PAYMENT_TYPES);
+
 export const createPlanSchema = z.object({
   name: planNameSchema,
   startMonthKey: monthKeySchema,
@@ -131,6 +142,7 @@ export const viewStateSchema = z.object({
   collapsedSubgroupIds: z.array(uuid).optional(),
   collapsedYears: z.array(z.number().int()).optional(),
   compareWithActual: z.boolean().optional(),
+  paymentView: z.enum(['split', 'total']).optional(),
 });
 
 export const patchPlanSchema = z.union([
@@ -221,6 +233,7 @@ export const baseRevisionQuerySchema = z.object({
 export const cellChangeSchema = z.object({
   rowId: uuid,
   monthKey: monthKeySchema,
+  paymentType: paymentTypeSchema.default('debit'),
   amount: cellAmountSchema,
 });
 
@@ -255,7 +268,7 @@ export const putCellsSchema = z.object({
 });
 
 export const preloadSourceQuerySchema = z.object({
-  type: z.enum(['simulation', 'period']),
+  type: z.enum(['simulation', 'period', 'period_actuals']),
   sourceId: z.string().min(1),
 });
 

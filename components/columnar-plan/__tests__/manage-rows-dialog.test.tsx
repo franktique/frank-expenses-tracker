@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { ColumnarGrid } from '@/components/columnar-plan/columnar-grid';
 import { ManageRowsDialog } from '@/components/columnar-plan/manage-rows-dialog';
 import { RowActionsMenu } from '@/components/columnar-plan/row-actions-menu';
+import { cellKey } from '@/lib/columnar-plan/cell-key';
 import { computePlanTotals } from '@/lib/columnar-plan/calculations';
 import type { ActionResult } from '@/lib/columnar-plan/api-client';
 import type { ColumnarRow, ColumnarSubgroup } from '@/types/columnar-plan';
@@ -200,9 +201,9 @@ function GridWithHidden({
   const cells = useMemo(() => {
     const m = new Map<string, number>();
     for (const mk of MONTHS) {
-      m.set(`${INCOME}:${mk}`, 10_000_000 * 100);
-      m.set(`${EXPENSE}:${mk}`, 6_000_000 * 100);
-      m.set(`${SAVING}:${mk}`, 1_000_000 * 100);
+      m.set(cellKey(INCOME, mk, 'debit'), 10_000_000 * 100);
+      m.set(cellKey(EXPENSE, mk, 'debit'), 6_000_000 * 100);
+      m.set(cellKey(SAVING, mk, 'debit'), 1_000_000 * 100);
     }
     return m;
   }, []);
@@ -232,6 +233,7 @@ function GridWithHidden({
         <RowActionsMenu
           rowName={row.name}
           isHidden={row.isHidden}
+          getSlots={() => ['debit']}
           onFillRight={jest.fn()}
           onCopyToMonths={jest.fn()}
           onIncrease={jest.fn()}

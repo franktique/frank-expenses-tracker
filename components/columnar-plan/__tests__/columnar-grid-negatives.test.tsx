@@ -1,6 +1,7 @@
 import { render, within } from '@testing-library/react';
 import { ColumnarGrid } from '@/components/columnar-plan/columnar-grid';
 import { ColumnarToolbar } from '@/components/columnar-plan/columnar-toolbar';
+import { cellKey } from '@/lib/columnar-plan/cell-key';
 import {
   EXPENSE,
   MARCH,
@@ -50,7 +51,7 @@ describe('SC-007: primer mes negativo', () => {
   it('marca solo Neto / Saldo acumulado < 0 y una única primera celda negativa', () => {
     // Gasto de mar 2027 = 20.000.000 → neto mar −11M, saldo mar −5M, abr −2M.
     const cells = scenarioCells({
-      [`${EXPENSE}:${MARCH}`]: 20_000_000 * 100,
+      [cellKey(EXPENSE, MARCH, 'debit')]: 20_000_000 * 100,
     });
     const { container, getByTestId } = renderPlan(cells);
 

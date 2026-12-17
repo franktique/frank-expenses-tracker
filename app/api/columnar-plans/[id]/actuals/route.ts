@@ -1,5 +1,10 @@
 import { sql } from '@/lib/db';
 import {
+  fetchActualSpendingByPaymentType,
+  fetchBudgetsByPaymentType,
+  fetchIncomeTotals,
+} from '@/lib/columnar-plan/actual-amounts';
+import {
   apiError,
   internalError,
   parsePlanId,
@@ -16,13 +21,20 @@ type DbRow = Record<string, any>;
 const toCents = (raw: unknown) =>
   parseDecimalToCents(String(raw ?? '0'), { allowNegative: true }) ?? 0;
 
+interface CategoryAcc {
+  budgetDebit: number;
+  budgetCredit: number;
+  spentDebit: number;
+  spentCredit: number;
+}
+
 interface MonthAcc {
   periodIds: string[];
   income: number;
-  categories: Map<string, { budget: number; spent: number }>;
+  categories: Map<string, CategoryAcc>;
 }
 
-/** Solo lectura: presupuesto y gasto real de los periodos que caen en el plan (R13). */
+/** Solo lectura: presupuesto y gasto real, en Débito y Crédito, de los periodos que caen en el plan. */
 export async function GET(_request: Request, { params }: Ctx) {
   try {
     const parsedId = parsePlanId((await params).id);
@@ -64,51 +76,38 @@ export async function GET(_request: Request, { params }: Ctx) {
         });
     }
 
-    // Presupuesto: todos los métodos de pago.
-    const budgets = (await sql`
-      SELECT b.period_id, b.category_id, SUM(b.expected_amount)::text AS budget
-      FROM budgets b
-      WHERE b.period_id = ANY(${periodIds}::uuid[])
-      GROUP BY b.period_id, b.category_id
-    `) as DbRow[];
-    // Gasto: todos los métodos, sin pendientes ni transferencias (FR-027).
-    const expenses = (await sql`
-      SELECT e.period_id, e.category_id, SUM(e.amount)::text AS spent
-      FROM expenses e
-      WHERE e.period_id = ANY(${periodIds}::uuid[])
-        AND (e.pending IS NULL OR e.pending = false)
-        AND e.destination_fund_id IS NULL
-      GROUP BY e.period_id, e.category_id
-    `) as DbRow[];
-    const incomes = (await sql`
-      SELECT i.period_id, SUM(i.amount)::text AS income_total
-      FROM incomes i
-      WHERE i.period_id = ANY(${periodIds}::uuid[])
-      GROUP BY i.period_id
-    `) as DbRow[];
+    const [budgets, spending, incomes] = await Promise.all([
+      fetchBudgetsByPaymentType(periodIds),
+      fetchActualSpendingByPaymentType(periodIds),
+      fetchIncomeTotals(periodIds),
+    ]);
 
     const catOf = (mk: number, categoryId: string) => {
       const acc = months.get(mk)!;
       let c = acc.categories.get(categoryId);
       if (!c) {
-        c = { budget: 0, spent: 0 };
+        c = { budgetDebit: 0, budgetCredit: 0, spentDebit: 0, spentCredit: 0 };
         acc.categories.set(categoryId, c);
       }
       return c;
     };
     for (const r of budgets) {
-      const mk = monthOfPeriod.get(String(r.period_id));
-      if (mk !== undefined)
-        catOf(mk, String(r.category_id)).budget += toCents(r.budget);
+      const mk = monthOfPeriod.get(r.periodId);
+      if (mk === undefined) continue;
+      const c = catOf(mk, r.categoryId);
+      if (r.paymentType === 'credit') c.budgetCredit += toCents(r.amount);
+      else c.budgetDebit += toCents(r.amount);
     }
-    for (const r of expenses) {
-      const mk = monthOfPeriod.get(String(r.period_id));
-      if (mk !== undefined)
-        catOf(mk, String(r.category_id)).spent += toCents(r.spent);
+    for (const r of spending) {
+      const mk = monthOfPeriod.get(r.periodId);
+      if (mk === undefined) continue;
+      const c = catOf(mk, r.categoryId);
+      if (r.paymentType === 'credit') c.spentCredit += toCents(r.amount);
+      else c.spentDebit += toCents(r.amount);
     }
     for (const r of incomes) {
-      const mk = monthOfPeriod.get(String(r.period_id));
-      if (mk !== undefined) months.get(mk)!.income += toCents(r.income_total);
+      const mk = monthOfPeriod.get(r.periodId);
+      if (mk !== undefined) months.get(mk)!.income += toCents(r.amount);
     }
 
     const out = Array.from(months.entries())
@@ -124,8 +123,10 @@ export async function GET(_request: Request, { params }: Ctx) {
           categories: Array.from(acc.categories.entries()).map(
             ([categoryId, c]) => ({
               categoryId,
-              budget: centsToDecimalString(c.budget),
-              spent: centsToDecimalString(c.spent),
+              budgetDebit: centsToDecimalString(c.budgetDebit),
+              budgetCredit: centsToDecimalString(c.budgetCredit),
+              spentDebit: centsToDecimalString(c.spentDebit),
+              spentCredit: centsToDecimalString(c.spentCredit),
             })
           ),
         };

@@ -16,6 +16,7 @@ import {
   ChevronRight,
   MoreHorizontal,
 } from 'lucide-react';
+import type { CellSlot } from '@/lib/columnar-plan/cell-key';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -36,6 +37,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useColumnarGridNavigation } from '@/hooks/use-columnar-grid-navigation';
+import { useColumnarFillDrag } from '@/hooks/use-columnar-fill-drag';
+import type { DropTarget, FillPlan } from '@/lib/columnar-plan/fill-actions';
 import type { CellChangeRecord } from '@/lib/columnar-plan/undo-stack';
 import { cn } from '@/lib/utils';
 import { formatMonthLabel, fromMonthKey } from '@/lib/columnar-plan/months';
@@ -55,12 +58,15 @@ import type {
   ColumnarSubgroup,
   ColumnarViewState,
   MonthKey,
+  PaymentType,
+  PaymentView,
   PlanSection,
 } from '@/types/columnar-plan';
 import { ColumnarRow } from './columnar-row';
 import { ColumnarTotalsFooter } from './columnar-totals-footer';
 import {
   RowTotalCells,
+  SUBCOLUMNS,
   YearTotalCell,
   rowTotalsData,
 } from './columnar-total-cells';
@@ -68,7 +74,11 @@ import {
 export interface ColumnarGridHandle {
   scrollToMonth: (monthKey: MonthKey) => void;
   /** Celda seleccionada (para el origen de "Rellenar" y similares). */
-  getSelection: () => { rowId: string; monthKey: MonthKey } | null;
+  getSelection: () => {
+    rowId: string;
+    monthKey: MonthKey;
+    slot: CellSlot;
+  } | null;
 }
 
 export interface ColumnarGridProps {
@@ -79,12 +89,23 @@ export interface ColumnarGridProps {
   totals: PlanTotals;
   pendingKeys: ReadonlySet<string>;
   showHidden?: boolean;
-  onCellChange: (rowId: string, monthKey: number, cents: number) => void;
+  /** Débito/Crédito por mes (`split`) o solo el total (`total`). */
+  paymentView?: PaymentView;
+  onCellChange: (
+    rowId: string,
+    monthKey: number,
+    paymentType: PaymentType,
+    cents: number
+  ) => void;
   errorKeys?: ReadonlySet<string>;
   /** Acciones masivas y borrado: un paso de deshacer cada una. */
   onApplyChanges?: (label: string, changes: CellChangeRecord[]) => void;
   onUndo?: () => void;
   onRedo?: () => void;
+  /** Relleno con el tirador o el teclado: un solo paso de deshacer. */
+  onApplyFill?: (plan: FillPlan) => void;
+  /** Resuelve la columna bajo el puntero durante el arrastre (pruebas). */
+  resolveFillColumnAt?: (x: number, y: number) => DropTarget | null;
   /** Abre el diálogo "Duplicar mes…" desde el encabezado del mes. */
   onDuplicateMonth?: (monthKey: MonthKey) => void;
   /** Confirmado "Vaciar mes". */
@@ -104,6 +125,14 @@ const SECTIONS: { id: PlanSection; label: string }[] = [
   { id: 'saving', label: 'Ahorros' },
 ];
 
+const SUMMARY_GROUPS = [
+  { id: 'total', label: 'Total' },
+  { id: 'average', label: 'Promedio' },
+] as const;
+
+const SUBHEADER_CLASS =
+  'sticky top-[4.5rem] z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-right text-sm font-medium';
+
 const byOrder = <T extends { displayOrder: number }>(a: T, b: T) =>
   a.displayOrder - b.displayOrder;
 
@@ -113,6 +142,7 @@ function AggregateRow({
   columns,
   series,
   totals,
+  paymentView,
   className,
   indent,
   collapsed,
@@ -124,6 +154,7 @@ function AggregateRow({
   columns: GridColumn[];
   series: Record<MonthKey, bigint> | undefined;
   totals: PlanTotals;
+  paymentView: PaymentView;
   className?: string;
   indent?: boolean;
   /** undefined = no colapsable */
@@ -133,6 +164,13 @@ function AggregateRow({
   actualByMonth?: ReadonlyMap<MonthKey, number>;
 }) {
   const data = rowTotalsData(totals, aggregate);
+  const byPayment =
+    aggregate === 'expense'
+      ? totals.expenseByPayment
+      : aggregate.startsWith('subgroup:')
+        ? totals.bySubgroupByPayment[aggregate.slice('subgroup:'.length)]
+        : undefined;
+  const splitMonths = paymentView === 'split';
   return (
     <tr className={cn('bg-muted/40 font-medium', className)}>
       <th
@@ -164,12 +202,31 @@ function AggregateRow({
       </th>
       {columns.map((col) =>
         col.kind === 'year' ? (
-          <YearTotalCell key={`y${col.year}`} data={data} year={col.year} />
+          <YearTotalCell
+            key={`y${col.year}`}
+            data={data}
+            year={col.year}
+            paymentView={paymentView}
+          />
+        ) : splitMonths && byPayment ? (
+          (['debit', 'credit'] as const).map((payment) => (
+            <td
+              key={`${col.monthKey}:${payment}`}
+              data-aggregate={`${aggregate}:${payment}`}
+              data-month={col.monthKey}
+              data-col-month={col.monthKey}
+              className="h-9 min-w-[7rem] border-b border-r px-2 text-right text-sm tabular-nums"
+            >
+              {formatCop(byPayment[payment][col.monthKey] ?? BigInt(0))}
+            </td>
+          ))
         ) : (
           <td
             key={col.monthKey}
             data-aggregate={aggregate}
             data-month={col.monthKey}
+            data-col-month={col.monthKey}
+            colSpan={splitMonths ? 2 : undefined}
             className="h-9 min-w-[7rem] border-b border-r px-2 text-right text-sm tabular-nums"
           >
             {formatCop(series?.[col.monthKey] ?? BigInt(0))}
@@ -184,7 +241,7 @@ function AggregateRow({
           </td>
         )
       )}
-      <RowTotalCells data={data} />
+      <RowTotalCells data={data} paymentView={paymentView} />
     </tr>
   );
 }
@@ -199,11 +256,14 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
       totals,
       pendingKeys,
       showHidden: showHiddenProp,
+      paymentView = 'split',
       onCellChange,
       errorKeys,
       onApplyChanges,
       onUndo,
       onRedo,
+      onApplyFill,
+      resolveFillColumnAt,
       onDuplicateMonth,
       onClearMonth,
       renderRowMenu,
@@ -303,7 +363,7 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
       () => orderedRows.map((r) => r.id),
       [orderedRows]
     );
-    const editableRowIds = useMemo(
+    const focusableRowIds = useMemo(
       () =>
         orderedRows
           .filter(
@@ -330,15 +390,36 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
 
     const nav = useColumnarGridNavigation({
       containerRef,
-      rowIds: editableRowIds,
+      focusableRowIds,
+      rows: orderedRows,
+      paymentView,
       allRowIds,
       monthKeys: visibleMonthKeys,
       cells,
       onApplyChanges,
       onUndo,
       onRedo,
+      planMonthKeys: monthKeys,
+      collapsedYears,
+      onApplyFill,
     });
     const { move, rangeFor } = nav;
+    const fillDrag = useColumnarFillDrag({
+      enabled: nav.enabled,
+      containerRef,
+      resolveColumnAt: resolveFillColumnAt,
+      resolveDropMonth: nav.resolveFillDrop,
+      onCommit: nav.commitFill,
+    });
+    const { startDrag } = fillDrag;
+    const fillPreview = useMemo(
+      () =>
+        fillDrag.dragging ? nav.fillPreviewFor(fillDrag.dropMonthKey) : null,
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [fillDrag.dragging, fillDrag.dropMonthKey, nav.fillPreviewFor]
+    );
+    const handleAnchor =
+      nav.enabled && !fillDrag.dragging ? nav.fillHandleAnchor : null;
     const handleMove = useCallback(
       (...args: Parameters<typeof move>) => move(...args),
       [move]
@@ -352,6 +433,7 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
         totalsData={rowTotalsData(totals, row.id)}
         cells={cells}
         pendingKeys={pendingKeys}
+        paymentView={paymentView}
         onCommit={onCellChange}
         errorKeys={errorKeys}
         selectedRange={nav.enabled ? rangeFor(row.id) : null}
@@ -359,6 +441,12 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
         renderMenu={renderRowMenu}
         indent={indent}
         comparison={row.section === 'expense' ? comparison : null}
+        selectedMonthKey={nav.enabled ? nav.selectedMonthKey : null}
+        fillPreview={fillPreview}
+        fillHandleAt={
+          handleAnchor && handleAnchor.rowId === row.id ? handleAnchor : null
+        }
+        onFillStart={startDrag}
       />
     );
 
@@ -366,33 +454,66 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
       totals.firstNegativeMonthKey === null
         ? null
         : fromMonthKey(totals.firstNegativeMonthKey).year;
+    const splitView = paymentView === 'split';
     const yearGroups = useMemo(() => {
+      const monthSpan = splitView ? 2 : 1;
+      const yearSpan = splitView ? 3 : 1;
       const groups: { year: number; span: number; collapsed: boolean }[] = [];
       for (const col of columns) {
         if (col.kind === 'month') {
           const year = fromMonthKey(col.monthKey).year;
           const last = groups[groups.length - 1];
-          if (last && last.year === year) last.span += 1;
-          else groups.push({ year, span: 1, collapsed: false });
+          if (last && last.year === year) last.span += monthSpan;
+          else groups.push({ year, span: monthSpan, collapsed: false });
         } else {
           const last = groups[groups.length - 1];
-          if (last && last.year === col.year) last.span += 1;
+          if (last && last.year === col.year) last.span += yearSpan;
           else
-            groups.push({ year: col.year, span: 1, collapsed: col.collapsed });
+            groups.push({
+              year: col.year,
+              span: yearSpan,
+              collapsed: col.collapsed,
+            });
         }
       }
       return groups;
-    }, [columns]);
+    }, [columns, splitView]);
 
     const renderMonthHeader = (mk: MonthKey) => (
       <th
         key={mk}
         scope="col"
+        colSpan={splitView ? 2 : undefined}
         data-month-header={mk}
-        className="sticky top-9 z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-right text-sm font-semibold"
+        data-col-month={mk}
+        className={cn(
+          'sticky top-9 z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-sm font-semibold',
+          splitView ? 'text-center' : 'text-right'
+        )}
       >
-        <div className="flex items-center justify-end gap-1">
-          <span>{formatMonthLabel(mk)}</span>
+        <div
+          className={cn(
+            'flex items-center gap-1',
+            splitView ? 'justify-center' : 'justify-end'
+          )}
+        >
+          {nav.enabled ? (
+            <button
+              type="button"
+              data-month-select={mk}
+              aria-label={`Seleccionar ${formatMonthLabel(mk)}`}
+              aria-pressed={nav.selectedMonthKey === mk}
+              className={cn(
+                'rounded px-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                nav.selectedMonthKey === mk && 'bg-primary/20'
+              )}
+              onClick={() => nav.selectMonth(mk)}
+            >
+              {formatMonthLabel(mk)}
+            </button>
+          ) : (
+            <span>{formatMonthLabel(mk)}</span>
+          )}
           {(onDuplicateMonth || onClearMonth) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -453,7 +574,7 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
               <tr>
                 <th
                   scope="col"
-                  rowSpan={2}
+                  rowSpan={splitView ? 3 : 2}
                   className="sticky left-0 top-0 z-40 h-9 min-w-[10rem] max-w-[16rem] border-b border-r bg-muted px-2 text-left text-sm font-semibold md:min-w-[14rem]"
                 >
                   Concepto
@@ -482,12 +603,17 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
                     </button>
                   </th>
                 ))}
-                {['Total', 'Promedio'].map((label) => (
+                {SUMMARY_GROUPS.map(({ id, label }) => (
                   <th
-                    key={label}
-                    scope="col"
-                    rowSpan={2}
-                    className="sticky top-0 z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-right text-sm font-semibold"
+                    key={id}
+                    scope={splitView ? 'colgroup' : 'col'}
+                    rowSpan={splitView ? undefined : 2}
+                    colSpan={splitView ? 3 : undefined}
+                    data-summary-header={id}
+                    className={cn(
+                      'sticky top-0 z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-sm font-semibold',
+                      splitView ? 'text-center' : 'text-right'
+                    )}
                   >
                     {label}
                   </th>
@@ -498,9 +624,13 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
                   col.kind === 'year' ? (
                     <th
                       key={`y${col.year}`}
-                      scope="col"
+                      scope={splitView ? 'colgroup' : 'col'}
+                      colSpan={splitView ? 3 : undefined}
                       data-year-header-total={col.year}
-                      className="sticky top-9 z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-right text-sm font-semibold"
+                      className={cn(
+                        'sticky top-9 z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-sm font-semibold',
+                        splitView ? 'text-center' : 'text-right'
+                      )}
                     >
                       <span className="inline-flex items-center justify-end gap-1">
                         {col.collapsed && negativeYear === col.year && (
@@ -521,7 +651,48 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
                     renderMonthHeader(col.monthKey)
                   )
                 )}
+                {splitView &&
+                  SUMMARY_GROUPS.flatMap(({ id }) =>
+                    SUBCOLUMNS.map(({ slot, label }) => (
+                      <th
+                        key={`${id}:${slot}`}
+                        scope="col"
+                        rowSpan={2}
+                        data-summary-subheader={`${id}:${slot}`}
+                        className="sticky top-9 z-30 h-9 min-w-[7rem] border-b border-r bg-muted px-2 text-right text-sm font-semibold"
+                      >
+                        {label}
+                      </th>
+                    ))
+                  )}
               </tr>
+              {splitView && (
+                <tr>
+                  {columns.flatMap((col) =>
+                    col.kind === 'year'
+                      ? SUBCOLUMNS.map(({ slot, label }) => (
+                          <th
+                            key={`y${col.year}:${slot}`}
+                            scope="col"
+                            data-year-subheader={`${col.year}:${slot}`}
+                            className={SUBHEADER_CLASS}
+                          >
+                            {label}
+                          </th>
+                        ))
+                      : SUBCOLUMNS.slice(0, 2).map(({ slot, label }) => (
+                          <th
+                            key={`${col.monthKey}:${slot}`}
+                            scope="col"
+                            data-subcol-header={`${col.monthKey}:${slot}`}
+                            className={SUBHEADER_CLASS}
+                          >
+                            {label}
+                          </th>
+                        ))
+                  )}
+                </tr>
+              )}
             </thead>
             <tbody>
               {SECTIONS.map(({ id, label }) => {
@@ -535,6 +706,7 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
                       columns={columns}
                       series={totals.bySection[id]}
                       totals={totals}
+                      paymentView={paymentView}
                       collapsed={sectionCollapsed}
                       onToggle={() => changeView(toggleSection(view, id))}
                       actualByMonth={
@@ -555,6 +727,7 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
                                 columns={columns}
                                 series={totals.bySubgroup[sg.id]}
                                 totals={totals}
+                                paymentView={paymentView}
                                 className="bg-muted/20"
                                 indent
                                 collapsed={sgCollapsed}
@@ -581,20 +754,37 @@ export const ColumnarGrid = forwardRef<ColumnarGridHandle, ColumnarGridProps>(
                 );
               })}
             </tbody>
-            <ColumnarTotalsFooter columns={columns} totals={totals} />
+            <ColumnarTotalsFooter
+              columns={columns}
+              totals={totals}
+              paymentView={paymentView}
+            />
           </table>
         </div>
-        {nav.pasteResult && (
+        {fillDrag.dragging && fillDrag.dropMonthKey !== null && (
           <div
-            data-testid="paste-result"
+            data-testid="fill-tooltip"
+            role="status"
+            style={{
+              left: (fillDrag.pointer?.x ?? 0) + 12,
+              top: (fillDrag.pointer?.y ?? 0) + 12,
+            }}
+            className="pointer-events-none fixed z-50 rounded bg-foreground px-2 py-1 text-xs text-background shadow"
+          >
+            Hasta: {formatMonthLabel(fillDrag.dropMonthKey)}
+          </div>
+        )}
+        {nav.actionResult && (
+          <div
+            data-testid="action-result"
             role="status"
             className="mt-2 flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5 text-sm"
           >
-            <span>
-              {nav.pasteResult.message}
-              {nav.pasteResult.warning && ` · ${nav.pasteResult.warning}`}
+            <span data-testid="paste-result">
+              {nav.actionResult.message}
+              {nav.actionResult.warning && ` · ${nav.actionResult.warning}`}
             </span>
-            <Button size="sm" variant="ghost" onClick={nav.dismissPasteResult}>
+            <Button size="sm" variant="ghost" onClick={nav.dismissActionResult}>
               Cerrar
             </Button>
           </div>

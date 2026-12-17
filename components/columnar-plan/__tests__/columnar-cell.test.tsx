@@ -25,6 +25,8 @@ function renderCell(
           <ColumnarCell
             rowId={INCOME}
             monthKey={START}
+            slot="debit"
+            paymentType="debit"
             cents={150_000_000}
             pending={false}
             onCommit={onCommit}
@@ -36,7 +38,7 @@ function renderCell(
   );
   const cell = () =>
     utils.container.querySelector<HTMLElement>(
-      `[data-cell="${INCOME}:${START}"]`
+      `[data-cell="${INCOME}:${START}:debit"]`
     )!;
   return { ...utils, onCommit, cell };
 }
@@ -47,7 +49,7 @@ describe('ColumnarCell', () => {
     const { onCommit, cell } = renderCell();
     await user.click(cell());
     await user.keyboard('{Control>}a{/Control}$ 1.250.000{Enter}');
-    expect(onCommit).toHaveBeenCalledWith(INCOME, START, 125_000_000);
+    expect(onCommit).toHaveBeenCalledWith(INCOME, START, 'debit', 125_000_000);
   });
 
   it('celda vacía = 0', async () => {
@@ -55,7 +57,7 @@ describe('ColumnarCell', () => {
     const { onCommit, cell } = renderCell();
     await user.click(cell());
     await user.keyboard('{Control>}a{/Control}{Backspace}{Enter}');
-    expect(onCommit).toHaveBeenCalledWith(INCOME, START, 0);
+    expect(onCommit).toHaveBeenCalledWith(INCOME, START, 'debit', 0);
   });
 
   it.each([
@@ -101,6 +103,80 @@ describe('ColumnarCell', () => {
   });
 });
 
+describe('Celdas divididas en Débito y Crédito', () => {
+  const breakdown = { debit: 30_000_000, credit: 12_000_000 };
+  const text = `Débito ${rawFormatCop(30_000_000)} · Crédito ${rawFormatCop(12_000_000)} · Total ${rawFormatCop(42_000_000)}`;
+
+  it('la celda de Crédito confirma el valor con paymentType credit', async () => {
+    const user = userEvent.setup();
+    const { onCommit, container } = renderCell({
+      rowId: EXPENSE,
+      slot: 'credit',
+      paymentType: 'credit',
+      cents: breakdown.credit,
+      breakdown,
+    });
+    const credit = container.querySelector<HTMLElement>(
+      `[data-cell="${EXPENSE}:${START}:credit"]`
+    )!;
+    expect(credit).toHaveAttribute('data-col-month', String(START));
+    await user.click(credit);
+    await user.keyboard('{Control>}a{/Control}500000{Enter}');
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith(EXPENSE, START, 'credit', 50_000_000);
+  });
+
+  it('muestra el desglose en el tooltip y el aria-label', () => {
+    const { container } = renderCell({
+      rowId: EXPENSE,
+      slot: 'debit',
+      paymentType: 'debit',
+      cents: breakdown.debit,
+      breakdown,
+    });
+    const debit = container.querySelector<HTMLElement>(
+      `[data-cell="${EXPENSE}:${START}:debit"]`
+    )!;
+    expect(debit.getAttribute('title')).toBe(text);
+    expect(debit.getAttribute('aria-label')).toBe(text);
+    expect(debit).not.toHaveAttribute('aria-readonly');
+  });
+
+  it('el total de una fila de gasto es de solo lectura', async () => {
+    const user = userEvent.setup();
+    const { onCommit, container } = renderCell({
+      rowId: EXPENSE,
+      slot: 'total',
+      paymentType: 'debit',
+      cents: 42_000_000,
+      breakdown,
+      readOnly: true,
+    });
+    const total = container.querySelector<HTMLElement>(
+      `[data-cell="${EXPENSE}:${START}:total"]`
+    )!;
+    expect(total).toHaveAttribute('aria-readonly', 'true');
+    expect(total.getAttribute('title')).toBe(
+      'Cambia a Débito/Crédito para editar'
+    );
+    expect(total.getAttribute('aria-label')).toBe(text);
+    expect(total).toHaveTextContent(formatCop(42_000_000));
+
+    await user.click(total);
+    await user.keyboard('{Enter}');
+    await user.keyboard('5');
+    expect(within(total).queryByRole('textbox')).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('una celda de ingreso ocupa Débito y Crédito', () => {
+    const { cell } = renderCell({ colSpan: 2 });
+    expect(cell()).toHaveAttribute('colspan', '2');
+    expect(cell().getAttribute('title')).toBeNull();
+    expect(cell().getAttribute('aria-label')).toBeNull();
+  });
+});
+
 describe('Edición dentro de la grilla', () => {
   it('actualiza subtotales y saldo acumulado de ese mes y los siguientes', async () => {
     const user = userEvent.setup();
@@ -114,12 +190,15 @@ describe('Edición dentro de la grilla', () => {
     expect(agg('cumulative', MARCH)).toHaveTextContent(formatCop(900_000_000));
 
     const cell = container.querySelector<HTMLElement>(
-      `[data-cell="${EXPENSE}:${MARCH}"]`
+      `[data-cell="${EXPENSE}:${MARCH}:debit"]`
     )!;
     await user.click(cell);
     await user.keyboard('{Control>}a{/Control}7000000{Enter}');
 
-    expect(agg('expense', MARCH)).toHaveTextContent(formatCop(700_000_000));
+    expect(agg('expense:debit', MARCH)).toHaveTextContent(
+      formatCop(700_000_000)
+    );
+    expect(agg('expense:credit', MARCH)).toHaveTextContent(formatCop(0));
     expect(agg('net', MARCH)).toHaveTextContent(formatCop(200_000_000));
     // Mes anterior intacto; este y los siguientes bajan 1M.
     expect(agg('cumulative', MARCH - 1)).toHaveTextContent(

@@ -12,6 +12,10 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { formatMonthLabel } from '@/lib/columnar-plan/months';
+import {
+  describeSlots,
+  type PaymentSlots,
+} from '@/lib/columnar-plan/fill-actions';
 import type { MonthKey } from '@/types/columnar-plan';
 import { MonthSelect } from './month-select';
 
@@ -21,6 +25,7 @@ export interface CopyToMonthsDialogProps {
   rowName: string;
   monthKeys: readonly MonthKey[];
   sourceMonthKey: MonthKey;
+  slots: PaymentSlots;
   onApply: (targetMonthKeys: MonthKey[]) => void;
 }
 
@@ -30,6 +35,7 @@ export function CopyToMonthsDialog({
   rowName,
   monthKeys,
   sourceMonthKey,
+  slots,
   onApply,
 }: CopyToMonthsDialogProps) {
   const [from, setFrom] = useState(String(monthKeys[0]));
@@ -56,6 +62,9 @@ export function CopyToMonthsDialog({
             Copia el valor de «{rowName}» en {formatMonthLabel(sourceMonthKey)}{' '}
             solo a los meses del rango elegido.
           </DialogDescription>
+          <p className="text-sm font-medium">
+            Subcolumna: {describeSlots(slots)}
+          </p>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">

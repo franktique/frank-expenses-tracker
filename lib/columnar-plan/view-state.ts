@@ -41,6 +41,9 @@ export function sanitizeViewState(
   if (viewState.compareWithActual !== undefined) {
     out.compareWithActual = viewState.compareWithActual;
   }
+  if (viewState.paymentView === 'split' || viewState.paymentView === 'total') {
+    out.paymentView = viewState.paymentView;
+  }
   return out;
 }
 

@@ -4,6 +4,7 @@ import {
   generateColumnarPlanExcel,
   generateColumnarPlanFilename,
 } from '../excel-export-utils';
+import { cellKey } from '../columnar-plan/cell-key';
 import { buildExportModel } from '../columnar-plan/export-model';
 import { monthRange, toMonthKey } from '../columnar-plan/months';
 import type { ColumnarRow } from '@/types/columnar-plan';
@@ -28,8 +29,8 @@ const model = () =>
     rows: [mk('i', 'income', 'Salario'), mk('g', 'expense', 'Arriendo')],
     subgroups: [],
     cells: new Map([
-      [`i:${MONTHS[0]}`, 1_000_00],
-      [`g:${MONTHS[1]}`, 250_50],
+      [cellKey('i', MONTHS[0], 'debit'), 1_000_00],
+      [cellKey('g', MONTHS[1], 'credit'), 250_50],
     ]),
     initialBalanceCents: 500_00,
   });
@@ -42,14 +43,49 @@ describe('generateColumnarPlanExcel', () => {
     const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
     expect(rows[0]).toEqual([
       'Concepto',
-      'ene 2027',
-      'feb 2027',
-      'Total 2027',
-      'Total',
-      'Promedio',
+      'ene 2027 Débito',
+      'ene 2027 Crédito',
+      'ene 2027 Total',
+      'feb 2027 Débito',
+      'feb 2027 Crédito',
+      'feb 2027 Total',
+      'Total 2027 Débito',
+      'Total 2027 Crédito',
+      'Total 2027 Total',
+      'Total Débito',
+      'Total Crédito',
+      'Total Total',
+      'Promedio Débito',
+      'Promedio Crédito',
+      'Promedio Total',
     ]);
     expect(rows[1][0]).toBe('Saldo inicial (antes de ene 2027)');
-    expect(rows[1][1]).toBe(500);
+    expect(rows[1][3]).toBe(500);
+  });
+
+  it('escribe el crédito de una fila de gasto en su subcolumna', () => {
+    const wb = generateColumnarPlanExcel(model());
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets.Plan, {
+      header: 1,
+    });
+    const rent = rows.find((r) => r[0] === 'Arriendo')!;
+    expect(rent.slice(1)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      250.5,
+      250.5,
+      0,
+      250.5,
+      250.5,
+      0,
+      250.5,
+      250.5,
+      0,
+      125.25,
+      125.25,
+    ]);
   });
 
   it('nunca escribe fórmulas y aplica el formato "$"#,##0 a los números', () => {
@@ -69,15 +105,32 @@ describe('generateColumnarPlanExcel', () => {
   it('las celdas vacías no se escriben como 0 numérico', () => {
     const wb = generateColumnarPlanExcel(model());
     const sheet = wb.Sheets[wb.SheetNames[0]];
-    // Fila 2 (Saldo inicial): feb 2027, Total 2027, Total y Promedio vacíos.
-    for (const addr of ['C2', 'D2', 'E2', 'F2']) {
+    // Fila 2 (Saldo inicial): solo el Total de ene 2027 (D2) tiene valor.
+    for (const addr of [
+      'B2',
+      'C2',
+      'E2',
+      'F2',
+      'G2',
+      'H2',
+      'I2',
+      'J2',
+      'K2',
+      'L2',
+      'M2',
+      'N2',
+      'O2',
+      'P2',
+    ]) {
       const cell = sheet[addr] as XLSX.CellObject | undefined;
       expect(cell === undefined || cell.t !== 'n').toBe(true);
     }
-    // Filas de saldo: Promedio vacío (última fila, columna F).
+    // Filas de saldo: Débito y Crédito vacíos (última fila, columnas B y C).
     const lastRow = XLSX.utils.decode_range(sheet['!ref']!).e.r + 1;
-    const avg = sheet[`F${lastRow}`] as XLSX.CellObject | undefined;
-    expect(avg === undefined || avg.t !== 'n').toBe(true);
+    for (const col of ['B', 'C']) {
+      const cell = sheet[`${col}${lastRow}`] as XLSX.CellObject | undefined;
+      expect(cell === undefined || cell.t !== 'n').toBe(true);
+    }
   });
 });
 

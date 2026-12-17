@@ -32,3 +32,29 @@ describe('ColumnarToolbar estado de guardado', () => {
     );
   });
 });
+
+describe('ColumnarToolbar vista de pagos y atajos', () => {
+  it('no muestra el selector sin manejador, pero sí el botón de atajos', () => {
+    render(<ColumnarToolbar {...base} saveStatus="idle" />);
+    expect(screen.queryByTestId('payment-view-toggle')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Atajos de teclado' })
+    ).toBeInTheDocument();
+  });
+
+  it('muestra el selector con la vista actual cuando hay manejador', () => {
+    render(
+      <ColumnarToolbar
+        {...base}
+        saveStatus="idle"
+        paymentView="total"
+        onPaymentViewChange={jest.fn()}
+      />
+    );
+    expect(screen.getByTestId('payment-view-toggle')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Solo total' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+});

@@ -11,6 +11,7 @@ const integrationJestConfig = {
   roots: [
     '<rootDir>/tests/integration/business-projections',
     '<rootDir>/tests/integration/credit-card-statements',
+    '<rootDir>/tests/integration/columnar-payment-split',
   ],
   testMatch: ['**/*.int.test.ts'],
   moduleNameMapper: {

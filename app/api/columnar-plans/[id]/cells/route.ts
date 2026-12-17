@@ -25,7 +25,8 @@ export async function PUT(request: Request, { params }: Ctx) {
 
     // Una celda solo puede aparecer una vez por sentencia: gana el último.
     const byCell = new Map<string, (typeof changes)[number]>();
-    for (const c of changes) byCell.set(`${c.rowId}:${c.monthKey}`, c);
+    for (const c of changes)
+      byCell.set(`${c.rowId}:${c.monthKey}:${c.paymentType}`, c);
     const unique = Array.from(byCell.values());
 
     const sectionCount: Record<string, number> = {};
@@ -77,35 +78,40 @@ export async function PUT(request: Request, { params }: Ctx) {
         LEFT JOIN categories c ON c.id = NULLIF(r.category_id, '')::uuid
         WHERE r.section <> 'expense' OR c.id IS NOT NULL
         ON CONFLICT (id) DO NOTHING
-        RETURNING id
+        RETURNING id, section
       ),
       plan_rows AS (
-        SELECT id FROM columnar_plan_rows WHERE plan_id = ${id}::uuid
+        SELECT id, section FROM columnar_plan_rows WHERE plan_id = ${id}::uuid
         UNION
-        SELECT id FROM new_rows
+        SELECT id, section FROM new_rows
       ),
       valid AS (
-        SELECT t.row_id::uuid AS row_id, t.month_key, t.amount::numeric AS amount
+        SELECT t.row_id::uuid AS row_id, t.month_key,
+               t.payment_type, t.amount::numeric AS amount
         FROM unnest(
           ${unique.map((c) => c.rowId)}::text[],
           ${unique.map((c) => c.monthKey)}::int[],
+          ${unique.map((c) => c.paymentType)}::text[],
           ${unique.map((c) => c.amount)}::text[]
-        ) AS t(row_id, month_key, amount)
+        ) AS t(row_id, month_key, payment_type, amount)
         JOIN plan_rows pr ON pr.id = t.row_id::uuid
         CROSS JOIN prev
         WHERE t.month_key BETWEEN prev.start_month_key
           AND prev.start_month_key + prev.month_count - 1
+          AND (t.payment_type = 'debit' OR pr.section = 'expense')
       ),
       upserted AS (
-        INSERT INTO columnar_plan_cells (row_id, month_key, amount)
-        SELECT row_id, month_key, amount FROM valid WHERE amount > 0
-        ON CONFLICT (row_id, month_key) DO UPDATE SET amount = EXCLUDED.amount
+        INSERT INTO columnar_plan_cells (row_id, month_key, payment_type, amount)
+        SELECT row_id, month_key, payment_type, amount FROM valid WHERE amount > 0
+        ON CONFLICT (row_id, month_key, payment_type)
+        DO UPDATE SET amount = EXCLUDED.amount
         RETURNING row_id
       ),
       removed AS (
         DELETE FROM columnar_plan_cells c
         USING valid v
-        WHERE v.amount = 0 AND c.row_id = v.row_id AND c.month_key = v.month_key
+        WHERE v.amount = 0 AND c.row_id = v.row_id
+          AND c.month_key = v.month_key AND c.payment_type = v.payment_type
         RETURNING c.row_id
       ),
       bump AS (

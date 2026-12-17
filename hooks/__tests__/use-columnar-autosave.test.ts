@@ -45,10 +45,14 @@ describe('useColumnarAutosave', () => {
     const { result } = setup();
 
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 24324, amount: '100' }]);
-      result.current.enqueue([{ rowId: ROW, monthKey: 24324, amount: '250' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '100' },
+      ]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '250' },
+      ]);
     });
-    expect(result.current.pendingKeys.has(`${ROW}:24324`)).toBe(true);
+    expect(result.current.pendingKeys.has(`${ROW}:24324:debit`)).toBe(true);
 
     await advance(399);
     expect(putCellsMock).not.toHaveBeenCalled();
@@ -57,7 +61,9 @@ describe('useColumnarAutosave', () => {
     expect(putCellsMock).toHaveBeenCalledTimes(1);
     expect(putCellsMock).toHaveBeenCalledWith('plan-1', {
       baseRevision: 3,
-      changes: [{ rowId: ROW, monthKey: 24324, amount: '250' }],
+      changes: [
+        { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '250' },
+      ],
     });
     expect(result.current.status).toBe('saved');
     expect(result.current.pendingKeys.size).toBe(0);
@@ -68,9 +74,12 @@ describe('useColumnarAutosave', () => {
     putCellsMock.mockResolvedValue(ok(4));
     const { result } = setup();
     await act(async () => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }], {
-        immediate: true,
-      });
+      result.current.enqueue(
+        [{ rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' }],
+        {
+          immediate: true,
+        }
+      );
     });
     expect(putCellsMock).toHaveBeenCalledTimes(1);
   });
@@ -80,12 +89,14 @@ describe('useColumnarAutosave', () => {
     const { result } = setup();
 
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+      ]);
     });
     await advance(400);
     expect(putCellsMock).toHaveBeenCalledTimes(1);
     expect(result.current.status).toBe('error');
-    expect(result.current.pendingKeys.has(`${ROW}:1`)).toBe(true);
+    expect(result.current.pendingKeys.has(`${ROW}:1:debit`)).toBe(true);
 
     await advance(999);
     expect(putCellsMock).toHaveBeenCalledTimes(1);
@@ -111,7 +122,9 @@ describe('useColumnarAutosave', () => {
     putCellsMock.mockRejectedValue(new Error('boom'));
     const { result } = setup();
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+      ]);
     });
     await advance(400);
     // Esperas de 1, 2, 4, 8 y 16 s → 6 intentos en total.
@@ -127,7 +140,9 @@ describe('useColumnarAutosave', () => {
     putCellsMock.mockRejectedValueOnce(new Error('offline'));
     const { result } = setup();
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+      ]);
     });
     await advance(400);
     expect(result.current.status).toBe('error');
@@ -145,7 +160,9 @@ describe('useColumnarAutosave', () => {
     const { result } = setup();
     expect(result.current.conflict).toBe(false);
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+      ]);
     });
     await advance(400);
     expect(result.current.conflict).toBe(true);
@@ -158,7 +175,9 @@ describe('useColumnarAutosave', () => {
     putCellsMock.mockResolvedValue(ok(4));
     const { result } = setup();
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+      ]);
     });
     let flushed: boolean | undefined;
     await act(async () => {
@@ -169,7 +188,9 @@ describe('useColumnarAutosave', () => {
 
     putCellsMock.mockRejectedValue(new Error('boom'));
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 2, amount: '6' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 2, paymentType: 'debit', amount: '6' },
+      ]);
     });
     await act(async () => {
       flushed = await result.current.flush();
@@ -194,13 +215,18 @@ describe('useColumnarAutosave', () => {
     );
     const { result } = setup();
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }], {
-        immediate: true,
-      });
+      result.current.enqueue(
+        [{ rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' }],
+        {
+          immediate: true,
+        }
+      );
     });
     expect(result.current.status).toBe('saving');
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '9' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '9' },
+      ]);
     });
     putCellsMock.mockResolvedValue(ok(5));
     await act(async () => {
@@ -211,7 +237,7 @@ describe('useColumnarAutosave', () => {
     expect(putCellsMock).toHaveBeenCalledTimes(2);
     expect(putCellsMock).toHaveBeenLastCalledWith('plan-1', {
       baseRevision: 4,
-      changes: [{ rowId: ROW, monthKey: 1, amount: '9' }],
+      changes: [{ rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '9' }],
     });
     expect(result.current.pendingKeys.size).toBe(0);
   });
@@ -221,7 +247,9 @@ describe('useColumnarAutosave', () => {
       putCellsMock.mockRejectedValueOnce(httpError(status));
       const { result } = setup();
       act(() => {
-        result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+        result.current.enqueue([
+          { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+        ]);
       });
       await advance(400);
       expect(result.current.status).toBe('error');
@@ -235,7 +263,9 @@ describe('useColumnarAutosave', () => {
       putCellsMock.mockRejectedValue(httpError(409));
       const { result } = setup();
       act(() => {
-        result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+        result.current.enqueue([
+          { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+        ]);
       });
       await advance(400);
       expect(result.current.conflict).toBe(true);
@@ -249,11 +279,13 @@ describe('useColumnarAutosave', () => {
         putCellsMock.mockRejectedValue(httpError(status, 'Monto inválido'));
         const { result } = setup();
         act(() => {
-          result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '5' }]);
+          result.current.enqueue([
+            { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '5' },
+          ]);
         });
         await advance(400);
         expect(result.current.status).toBe('error');
-        expect(result.current.errorKeys.has(`${ROW}:1`)).toBe(true);
+        expect(result.current.errorKeys.has(`${ROW}:1:debit`)).toBe(true);
         expect(result.current.pendingKeys.size).toBe(0);
         expect(result.current.errorMessage).toBe('Monto inválido');
         await advance(120000);
@@ -270,7 +302,9 @@ describe('useColumnarAutosave', () => {
         // una nueva edición de la celda limpia el error
         putCellsMock.mockResolvedValue(ok(4));
         act(() => {
-          result.current.enqueue([{ rowId: ROW, monthKey: 1, amount: '6' }]);
+          result.current.enqueue([
+            { rowId: ROW, monthKey: 1, paymentType: 'debit', amount: '6' },
+          ]);
         });
         expect(result.current.errorKeys.size).toBe(0);
         await advance(400);
@@ -294,9 +328,12 @@ describe('useColumnarAutosave', () => {
     const { result } = setup();
     act(() => result.current.hold());
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 24324, amount: '10' }], {
-        immediate: true,
-      });
+      result.current.enqueue(
+        [{ rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '10' }],
+        {
+          immediate: true,
+        }
+      );
     });
     await advance(1000);
     expect(putCellsMock).not.toHaveBeenCalled();
@@ -314,7 +351,9 @@ describe('useColumnarAutosave', () => {
     const { result } = setup();
     act(() => result.current.hold());
     act(() => {
-      result.current.enqueue([{ rowId: ROW, monthKey: 24324, amount: '10' }]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '10' },
+      ]);
     });
     await act(async () => {
       await result.current.flush({ bypassHold: true });
@@ -343,5 +382,36 @@ describe('useColumnarAutosave', () => {
     } finally {
       (global as { BroadcastChannel?: unknown }).BroadcastChannel = original;
     }
+  });
+
+  it('guarda Débito y Crédito de la misma fila y mes como entradas separadas', async () => {
+    putCellsMock.mockResolvedValue(ok(4));
+    const { result } = setup();
+
+    act(() => {
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '100' },
+        { rowId: ROW, monthKey: 24324, paymentType: 'credit', amount: '40' },
+      ]);
+      result.current.enqueue([
+        { rowId: ROW, monthKey: 24324, paymentType: 'credit', amount: '70' },
+      ]);
+    });
+    expect(Array.from(result.current.pendingKeys).sort()).toEqual([
+      `${ROW}:24324:credit`,
+      `${ROW}:24324:debit`,
+    ]);
+
+    await advance(400);
+
+    expect(putCellsMock).toHaveBeenCalledTimes(1);
+    expect(putCellsMock).toHaveBeenCalledWith('plan-1', {
+      baseRevision: 3,
+      changes: [
+        { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '100' },
+        { rowId: ROW, monthKey: 24324, paymentType: 'credit', amount: '70' },
+      ],
+    });
+    expect(result.current.pendingKeys.size).toBe(0);
   });
 });

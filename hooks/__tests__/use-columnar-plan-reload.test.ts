@@ -49,7 +49,7 @@ describe('useColumnarPlan reload / estructural', () => {
     (api.putCells as jest.Mock).mockRejectedValue(
       Object.assign(new Error('offline'), { status: 0 })
     );
-    act(() => result.current.setCell(ROW, 2027 * 12, 500));
+    act(() => result.current.setCell(ROW, 2027 * 12, 'debit', 500));
     const fetchCalls = (api.fetchPlan as jest.Mock).mock.calls.length;
     await act(async () => {
       await result.current.reload();
@@ -79,7 +79,7 @@ describe('useColumnarPlan reload / estructural', () => {
       structuralDone = result.current.addMonth();
     });
     await waitFor(() => expect(api.postMonths).toHaveBeenCalled());
-    act(() => result.current.setCell(ROW, 2027 * 12, 700));
+    act(() => result.current.setCell(ROW, 2027 * 12, 'debit', 700));
     await act(async () => {
       await new Promise((r) => setTimeout(r, 600));
     });

@@ -305,7 +305,7 @@ export async function fetchPeriods(): Promise<PeriodOption[]> {
   }));
 }
 
-export type PreloadSourceType = 'simulation' | 'period';
+export type PreloadSourceType = 'simulation' | 'period' | 'period_actuals';
 
 export type PreloadSourceResult = PreloadSourceResponse & {
   source: { type: PreloadSourceType; id: string; name: string };

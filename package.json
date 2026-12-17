@@ -16,7 +16,7 @@
     "check:lint": "next lint && prettier --check .",
     "check:types": "tsc --noEmit",
     "test:unit": "jest",
-    "test:integration": "jest app/api/business-projections app/api/migrate-business-projections app/api/debt-obligations app/api/card-statements app/api/credit-cards app/api/migrate-credit-card-limit && jest -c jest.integration.config.js",
+    "test:integration": "jest app/api/business-projections app/api/migrate-business-projections app/api/debt-obligations app/api/card-statements app/api/credit-cards app/api/migrate-credit-card-limit app/api/columnar-plans app/api/migrate-columnar-payment-split && jest -c jest.integration.config.js",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "dependencies": {

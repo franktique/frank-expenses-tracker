@@ -1,0 +1,15 @@
+{
+  "run": 1,
+  "scope": "full",
+  "commit": "03f3aed",
+  "status": "red",
+  "parts": [
+    {"name": "lint", "exit": 1, "seconds": 15, "note": "next lint: errores solo en archivos fuera de la feature (ninguno en archivos tocados). prettier --check: 173 archivos fuera de formato; de la feature solo docs/feat-simulacion-columnar.md, que ya fallaba en main y la feature solo añade una línea (enlace)."},
+    {"name": "types", "exit": 1, "seconds": 1, "note": "tsc: 92 errores, idénticos fila por fila a specs/003-business-income-projections/tsc-baseline.txt (0 nuevos). lib/excel-export-utils.ts:97 y :102 ya existen en main."},
+    {"name": "unit", "exit": 1, "seconds": 84, "note": "199 tests fallidos en 30 suites, ninguna de la feature; ninguna suite importa archivos que la feature cambió fuera de columnar. Reintento de los 30 archivos: mismos 199 fallos (no intermitente). Causas: módulos inexistentes (funds/[id]/recalculate, fund-filter, source-fund-validation, category-fund-validation), cn is not a function, ResizeObserver y Request no definidos, useBudget sin BudgetProvider."},
+    {"name": "integration", "exit": 1, "seconds": 3, "note": "rutas (pnpm exec jest <rutas de check.mjs>): exit 0, 23 suites, 293 tests. Persistencia (jest -c jest.integration.config.js): exit 1 en 1 s, falta TEST_DATABASE_URL (pendiente O1)."},
+    {"name": "build", "exit": 0, "seconds": 20, "note": ""},
+    {"name": "e2e", "exit": 254, "seconds": 0, "note": "partial: no corrió. Playwright no está instalado, tests/e2e/playwright.config.ts no existe y @playwright/test no figura en package.json (pendiente O1)."}
+  ],
+  "flaky": []
+}

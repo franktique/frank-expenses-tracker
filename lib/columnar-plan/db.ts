@@ -94,7 +94,7 @@ export async function loadPlanDetail(
       ORDER BY display_order, created_at
     `,
     sql`
-      SELECT c.row_id, c.month_key, c.amount
+      SELECT c.row_id, c.month_key, c.payment_type, c.amount
       FROM columnar_plan_cells c
       JOIN columnar_plan_rows r ON r.id = c.row_id
       WHERE r.plan_id = ${planId}
@@ -109,6 +109,7 @@ export async function loadPlanDetail(
   const cells: ColumnarCell[] = (cellRows as DbRow[]).map((c) => ({
     rowId: c.row_id,
     monthKey: Number(c.month_key),
+    paymentType: c.payment_type === 'credit' ? 'credit' : 'debit',
     amount: String(c.amount),
   }));
 

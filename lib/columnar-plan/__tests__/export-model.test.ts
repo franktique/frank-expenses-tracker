@@ -1,4 +1,5 @@
 import { computePlanTotals } from '../calculations';
+import { cellKey } from '../cell-key';
 import { buildExportModel, type ExportRow } from '../export-model';
 import { monthRange, toMonthKey } from '../months';
 import type { ColumnarRow, ColumnarSubgroup } from '@/types/columnar-plan';
@@ -36,15 +37,23 @@ const SUBGROUPS: ColumnarSubgroup[] = [
 const START = toMonthKey(2027, 11);
 const MONTHS = monthRange(START, 3);
 
+const R = 300_000_00;
+const C = 20_000_00;
+const F = 50_00;
+const S = 100_000_00;
+const I = 1_000_000_00;
+const INITIAL = 2_000_000_00;
+
 function cells() {
   const m = new Map<string, number>();
   for (const mk of MONTHS) {
-    m.set(`${INCOME}:${mk}`, 1_000_000_00);
-    m.set(`${RENT}:${mk}`, 300_000_00);
-    m.set(`${HIDDEN}:${mk}`, 999_00);
-    m.set(`${SAVE}:${mk}`, 100_000_00);
+    m.set(cellKey(INCOME, mk, 'debit'), I);
+    m.set(cellKey(RENT, mk, 'debit'), R);
+    m.set(cellKey(HIDDEN, mk, 'debit'), 999_00);
+    m.set(cellKey(SAVE, mk, 'debit'), S);
   }
-  m.set(`${FOOD}:${MONTHS[1]}`, 50_00);
+  m.set(cellKey(RENT, MONTHS[2], 'credit'), C);
+  m.set(cellKey(FOOD, MONTHS[1], 'credit'), F);
   return m;
 }
 
@@ -55,47 +64,254 @@ const build = (over = {}) =>
     rows: ROWS,
     subgroups: SUBGROUPS,
     cells: cells(),
-    initialBalanceCents: 2_000_000_00,
+    initialBalanceCents: INITIAL,
     ...over,
   });
 
 const find = (rows: ExportRow[], label: string) =>
   rows.find((r) => r.label === label)!;
 
+const N = null;
+const B = (n: number) => BigInt(n);
+type Triple = [bigint | null, bigint | null, bigint | null];
+
+/** Promedio de tres meses, redondeado alejándose de cero (valores positivos). */
+const avg3 = (v: number) => B(Math.round(v / 3));
+
+/** Valores por columna hoja: dic, Total 2027, ene, feb, Total 2028, Total, Promedio. */
+const flat = (...groups: Triple[]) => groups.flat();
+/** Fila sin subcolumnas: solo el Total de cada grupo. */
+const totalOnly = (
+  dic: number,
+  y27: number,
+  ene: number,
+  feb: number,
+  y28: number,
+  total: number,
+  average: number | null
+) =>
+  flat(
+    [N, N, B(dic)],
+    [N, N, B(y27)],
+    [N, N, B(ene)],
+    [N, N, B(feb)],
+    [N, N, B(y28)],
+    [N, N, B(total)],
+    [N, N, average === null ? N : B(average)]
+  );
+
 describe('buildExportModel', () => {
-  it('columnas: meses de cada año seguidos de su "Total <año>"', () => {
+  it('columnas: Débito, Crédito y Total por mes y por año', () => {
     const m = build();
-    expect(m.columns.map((c) => c.label)).toEqual([
-      'dic 2027',
-      'Total 2027',
-      'ene 2028',
-      'feb 2028',
-      'Total 2028',
+    expect(m.columns).toEqual([
+      ...(['debit', 'credit', 'total'] as const).map((slot, i) => ({
+        kind: 'month',
+        monthKey: MONTHS[0],
+        slot,
+        label: `dic 2027 ${['Débito', 'Crédito', 'Total'][i]}`,
+      })),
+      ...(['debit', 'credit', 'total'] as const).map((slot, i) => ({
+        kind: 'year',
+        year: 2027,
+        slot,
+        label: `Total 2027 ${['Débito', 'Crédito', 'Total'][i]}`,
+      })),
+      ...(['debit', 'credit', 'total'] as const).map((slot, i) => ({
+        kind: 'month',
+        monthKey: MONTHS[1],
+        slot,
+        label: `ene 2028 ${['Débito', 'Crédito', 'Total'][i]}`,
+      })),
+      ...(['debit', 'credit', 'total'] as const).map((slot, i) => ({
+        kind: 'month',
+        monthKey: MONTHS[2],
+        slot,
+        label: `feb 2028 ${['Débito', 'Crédito', 'Total'][i]}`,
+      })),
+      ...(['debit', 'credit', 'total'] as const).map((slot, i) => ({
+        kind: 'year',
+        year: 2028,
+        slot,
+        label: `Total 2028 ${['Débito', 'Crédito', 'Total'][i]}`,
+      })),
+      ...(['debit', 'credit', 'total'] as const).map((slot, i) => ({
+        kind: 'total',
+        slot,
+        label: `Total ${['Débito', 'Crédito', 'Total'][i]}`,
+      })),
+      ...(['debit', 'credit', 'total'] as const).map((slot, i) => ({
+        kind: 'average',
+        slot,
+        label: `Promedio ${['Débito', 'Crédito', 'Total'][i]}`,
+      })),
     ]);
     expect(m.headers).toEqual([
       'Concepto',
-      'dic 2027',
-      'Total 2027',
-      'ene 2028',
-      'feb 2028',
-      'Total 2028',
-      'Total',
-      'Promedio',
+      'dic 2027 Débito',
+      'dic 2027 Crédito',
+      'dic 2027 Total',
+      'Total 2027 Débito',
+      'Total 2027 Crédito',
+      'Total 2027 Total',
+      'ene 2028 Débito',
+      'ene 2028 Crédito',
+      'ene 2028 Total',
+      'feb 2028 Débito',
+      'feb 2028 Crédito',
+      'feb 2028 Total',
+      'Total 2028 Débito',
+      'Total 2028 Crédito',
+      'Total 2028 Total',
+      'Total Débito',
+      'Total Crédito',
+      'Total Total',
+      'Promedio Débito',
+      'Promedio Crédito',
+      'Promedio Total',
     ]);
   });
 
-  it('Saldo inicial: valor solo en el primer mes; el resto vacío, no 0', () => {
-    const initial = find(build().rows, 'Saldo inicial (antes de dic 2027)');
-    expect(initial.values[0]).toBe(BigInt(2_000_000_00));
-    expect(initial.values.slice(1).every((v) => v === null)).toBe(true);
-    expect(initial.total).toBeNull();
-    expect(initial.average).toBeNull();
-    expect(build().rows[0].label).toBe('Saldo inicial (antes de dic 2027)');
+  it('modelo completo: etiquetas, tipos y valores de cada fila', () => {
+    expect(build().rows).toEqual([
+      {
+        kind: 'initial',
+        label: 'Saldo inicial (antes de dic 2027)',
+        values: [N, N, B(INITIAL), ...Array(18).fill(N)],
+      },
+      {
+        kind: 'section',
+        label: 'Ingresos',
+        values: totalOnly(I, I, I, I, 2 * I, 3 * I, I),
+      },
+      {
+        kind: 'row',
+        label: 'Salario',
+        values: totalOnly(I, I, I, I, 2 * I, 3 * I, I),
+      },
+      {
+        kind: 'section',
+        label: 'Gastos',
+        values: flat(
+          [B(R), B(0), B(R)],
+          [B(R), B(0), B(R)],
+          [B(R), B(F), B(R + F)],
+          [B(R), B(C), B(R + C)],
+          [B(2 * R), B(F + C), B(2 * R + F + C)],
+          [B(3 * R), B(F + C), B(3 * R + F + C)],
+          [B(R), avg3(F + C), avg3(3 * R + F + C)]
+        ),
+      },
+      {
+        kind: 'subgroup',
+        label: 'Vivienda',
+        values: flat(
+          [B(R), B(0), B(R)],
+          [B(R), B(0), B(R)],
+          [B(R), B(0), B(R)],
+          [B(R), B(C), B(R + C)],
+          [B(2 * R), B(C), B(2 * R + C)],
+          [B(3 * R), B(C), B(3 * R + C)],
+          [B(R), avg3(C), avg3(3 * R + C)]
+        ),
+      },
+      {
+        kind: 'row',
+        label: 'Arriendo',
+        values: flat(
+          [B(R), N, B(R)],
+          [B(R), B(0), B(R)],
+          [B(R), N, B(R)],
+          [B(R), B(C), B(R + C)],
+          [B(2 * R), B(C), B(2 * R + C)],
+          [B(3 * R), B(C), B(3 * R + C)],
+          [B(R), avg3(C), avg3(3 * R + C)]
+        ),
+      },
+      {
+        kind: 'row',
+        label: 'Mercado',
+        values: flat(
+          [N, N, N],
+          [B(0), B(0), B(0)],
+          [N, B(F), B(F)],
+          [N, N, N],
+          [B(0), B(F), B(F)],
+          [B(0), B(F), B(F)],
+          [B(0), avg3(F), avg3(F)]
+        ),
+      },
+      {
+        kind: 'section',
+        label: 'Ahorros',
+        values: totalOnly(S, S, S, S, 2 * S, 3 * S, S),
+      },
+      {
+        kind: 'row',
+        label: 'Fondo',
+        values: totalOnly(S, S, S, S, 2 * S, 3 * S, S),
+      },
+      {
+        kind: 'footer',
+        label: 'Neto del mes',
+        values: totalOnly(
+          I - R - S,
+          I - R - S,
+          I - R - S,
+          I - R - S,
+          2 * (I - R - S),
+          3 * (I - R - S),
+          I - R - S
+        ),
+      },
+      {
+        kind: 'footer',
+        label: 'Saldo acumulado',
+        values: totalOnly(
+          INITIAL + (I - R - S),
+          INITIAL + (I - R - S),
+          INITIAL + 2 * (I - R - S),
+          INITIAL + 3 * (I - R - S),
+          INITIAL + 3 * (I - R - S),
+          INITIAL + 3 * (I - R - S),
+          null
+        ),
+      },
+      {
+        kind: 'footer',
+        label: 'Ahorro acumulado',
+        values: totalOnly(S, S, 2 * S, 3 * S, 3 * S, 3 * S, null),
+      },
+      {
+        kind: 'footer',
+        label: 'Total disponible + ahorrado',
+        values: totalOnly(
+          INITIAL + (I - R - S) + S,
+          INITIAL + (I - R - S) + S,
+          INITIAL + 2 * (I - R - S) + 2 * S,
+          INITIAL + 3 * (I - R - S) + 3 * S,
+          INITIAL + 3 * (I - R - S) + 3 * S,
+          INITIAL + 3 * (I - R - S) + 3 * S,
+          null
+        ),
+      },
+    ]);
   });
 
-  it('incluye subtotales de sección y de subgrupo, y omite filas ocultas', () => {
-    const labels = build().rows.map((r) => r.label);
-    expect(labels).toEqual([
+  it('las filas de gasto salen divididas; ingresos y ahorros solo con Total', () => {
+    const rows = build().rows;
+    const debitOrCredit = (r: ExportRow) =>
+      r.values.filter((_, i) => i % 3 !== 2);
+    expect(debitOrCredit(find(rows, 'Salario')).every((v) => v === null)).toBe(
+      true
+    );
+    expect(debitOrCredit(find(rows, 'Fondo')).every((v) => v === null)).toBe(
+      true
+    );
+    expect(debitOrCredit(find(rows, 'Arriendo'))[0]).toBe(B(R));
+  });
+
+  it('omite filas ocultas y mantiene el orden de secciones y subgrupos', () => {
+    expect(build().rows.map((r) => r.label)).toEqual([
       'Saldo inicial (antes de dic 2027)',
       'Ingresos',
       'Salario',
@@ -130,59 +346,32 @@ describe('buildExportModel', () => {
     const labels = m.rows.map((r) => r.label);
     expect(labels).toContain('Arriendo');
     expect(labels).toContain('Mercado');
-    expect(m.columns).toHaveLength(5);
+    expect(m.columns).toHaveLength(21);
   });
 
-  it('celdas de fila sin valor quedan vacías; los totales son números', () => {
-    const food = find(build().rows, 'Mercado');
-    expect(food.values[0]).toBeNull();
-    expect(food.values[1]).toBe(BigInt(0)); // total 2027
-    expect(food.values[2]).toBe(BigInt(50_00));
-    expect(food.total).toBe(BigInt(50_00));
-  });
-
-  it('los totales coinciden con computePlanTotals (incluye FR-015a)', () => {
-    const c = cells();
+  it('el neto exportado coincide con computePlanTotals (el crédito no lo reduce)', () => {
     const t = computePlanTotals({
       monthKeys: MONTHS,
       rows: ROWS,
       subgroups: SUBGROUPS,
-      cells: c,
-      initialBalance: 2_000_000_00,
+      cells: cells(),
+      initialBalance: INITIAL,
     });
-    const rows = build().rows;
-    const month = (r: ExportRow, i: number) => r.values[i];
-
-    const income = find(rows, 'Ingresos');
-    expect(month(income, 0)).toBe(t.bySection.income[MONTHS[0]]);
-    expect(income.total).toBe(t.rowTotal.income);
-    expect(income.average).toBe(t.rowAverage.income);
-    expect(income.values[1]).toBe(t.yearTotals.income[2027]);
-
-    const sg = find(rows, 'Vivienda');
-    expect(sg.total).toBe(t.rowTotal[`subgroup:${SG}`]);
-
-    const net = find(rows, 'Neto del mes');
-    expect(month(net, 2)).toBe(t.net[MONTHS[1]]);
-    expect(net.average).toBe(t.rowAverage.net);
-
-    for (const [label, id, series] of [
-      ['Saldo acumulado', 'cumulative', t.cumulativeBalance],
-      ['Ahorro acumulado', 'cumulativeSavings', t.cumulativeSavings],
-      [
-        'Total disponible + ahorrado',
-        'availablePlusSaved',
-        t.availablePlusSaved,
-      ],
-    ] as const) {
-      const r = find(rows, label);
-      expect(month(r, 0)).toBe(series[MONTHS[0]]);
-      // Valor al cierre, no suma; sin promedio
-      expect(r.total).toBe(series[MONTHS[2]]);
-      expect(r.values[1]).toBe(t.yearTotals[id][2027]);
-      expect(r.values[4]).toBe(t.yearTotals[id][2028]);
-      expect(r.average).toBeNull();
-    }
+    const net = find(build().rows, 'Neto del mes');
+    expect(net.values[11]).toBe(t.net[MONTHS[2]]);
+    expect(net.values[14]).toBe(t.yearTotals.net[2028]);
+    const expense = find(build().rows, 'Gastos');
+    expect(expense.values[9]).toBe(t.expenseByPayment.debit[MONTHS[2]]);
+    expect(expense.values[10]).toBe(t.expenseByPayment.credit[MONTHS[2]]);
+    expect(expense.values[11]).toBe(t.bySection.expense[MONTHS[2]]);
+    expect(expense.values.slice(15)).toEqual([
+      t.rowTotal['expense:debit'],
+      t.rowTotal['expense:credit'],
+      t.rowTotal.expense,
+      t.rowAverage['expense:debit'],
+      t.rowAverage['expense:credit'],
+      t.rowAverage.expense,
+    ]);
   });
 
   it('no incluye la vista "Comparar con real"', () => {

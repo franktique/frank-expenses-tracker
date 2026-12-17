@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { KeyboardShortcutsHelp } from './keyboard-shortcuts-help';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +29,11 @@ import { centsToDecimalString } from '@/lib/columnar-plan/money';
 import { formatMonthLabel } from '@/lib/columnar-plan/months';
 import { parsePastedAmount } from '@/lib/columnar-plan/paste-parse';
 import { CELL_ERROR_MESSAGES } from './columnar-cell';
-import { COLUMNAR_LIMITS, type MonthKey } from '@/types/columnar-plan';
+import {
+  COLUMNAR_LIMITS,
+  type MonthKey,
+  type PaymentView,
+} from '@/types/columnar-plan';
 import type { AutosaveStatus } from '@/hooks/use-columnar-autosave';
 
 export const MONTH_LIMIT_MESSAGE = 'Un plan admite como máximo 120 meses.';
@@ -67,6 +73,9 @@ export interface ColumnarToolbarProps {
   onToggleCompare?: (on: boolean) => void;
   compareLoading?: boolean;
   compareError?: string | null;
+  /** Vista de pagos: Débito/Crédito por mes o solo el total. */
+  paymentView?: PaymentView;
+  onPaymentViewChange?: (view: PaymentView) => void;
   /** Deshabilita las acciones estructurales mientras hay una en curso. */
   busy?: boolean;
 }
@@ -116,6 +125,8 @@ export function ColumnarToolbar({
   onExport,
   compareWithActual = false,
   onToggleCompare,
+  paymentView = 'split',
+  onPaymentViewChange,
   compareLoading = false,
   compareError,
 }: ColumnarToolbarProps) {
@@ -212,6 +223,38 @@ export function ColumnarToolbar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {onPaymentViewChange && (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={paymentView}
+            data-testid="payment-view-toggle"
+            aria-label="Vista de pagos"
+            onValueChange={(next) => {
+              // Radix emite '' al volver a pulsar el activo: la vista no se apaga.
+              if (next === 'split' || next === 'total') {
+                onPaymentViewChange(next);
+              }
+            }}
+          >
+            <ToggleGroupItem
+              value="split"
+              aria-label="Débito/Crédito"
+              aria-pressed={paymentView === 'split'}
+            >
+              Débito/Crédito
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="total"
+              aria-label="Solo total"
+              aria-pressed={paymentView === 'total'}
+            >
+              Solo total
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
+        <KeyboardShortcutsHelp />
         {onUndo && (
           <Button
             variant="outline"

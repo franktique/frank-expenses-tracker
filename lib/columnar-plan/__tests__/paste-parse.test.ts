@@ -6,6 +6,7 @@ import {
   parsePastedAmount,
   planPaste,
 } from '../paste-parse';
+import { buildPositions } from '../grid-positions';
 
 const ok = (cents: number) => ({ ok: true, cents });
 const bad = (reason: string) => ({ ok: false, reason });
@@ -96,98 +97,250 @@ describe('parseClipboardBlock (R6)', () => {
   });
 });
 
-describe('planPaste (R6)', () => {
-  const rows = ['r1', 'r2', 'r3'];
+describe('planPaste', () => {
+  const expense = (id: string) => ({ id, section: 'expense' as const });
+  const income = (id: string) => ({ id, section: 'income' as const });
+  const rows = [expense('r1'), expense('r2'), income('r3')];
   const months = [100, 101, 102];
-  const cells = new Map<string, number>([['r1:100', 5000]]);
-  const anchor = { rowId: 'r1', monthKey: 100 };
+  const split = buildPositions(months, 'split');
+  const totalView = buildPositions(months, 'total');
+  const cells = new Map<string, number>([['r1:100:debit', 5000]]);
+  const anchor = { rowId: 'r1', monthKey: 100, slot: 'debit' as const };
 
-  it('coloca el bloque desde el ancla y devuelve before/after en centavos', () => {
+  it('un bloque 2×4 en Débito ene cae en D ene, C ene, D feb, C feb', () => {
     const r = planPaste(
       [
-        ['1.500', '2.000'],
-        ['3', '4'],
+        ['1.500', '2.000', '3.000', '4.000'],
+        ['3', '4', '5', '6'],
       ],
       anchor,
       rows,
-      months,
-      { cells }
+      split,
+      { cells, paymentView: 'split' }
     );
-    expect(r.pasted).toBe(4);
-    expect(r.skipped).toBe(0);
-    expect(r.skippedHiddenOrCollapsed).toBe(false);
-    expect(r.changes).toEqual([
-      { rowId: 'r1', monthKey: 100, before: 5000, after: 150000 },
-      { rowId: 'r1', monthKey: 101, before: 0, after: 200000 },
-      { rowId: 'r2', monthKey: 100, before: 0, after: 300 },
-      { rowId: 'r2', monthKey: 101, before: 0, after: 400 },
+    expect(r).toEqual({
+      pasted: 8,
+      skipped: 0,
+      skippedHiddenOrCollapsed: false,
+      changes: [
+        {
+          rowId: 'r1',
+          monthKey: 100,
+          paymentType: 'debit',
+          before: 5000,
+          after: 150000,
+        },
+        {
+          rowId: 'r1',
+          monthKey: 100,
+          paymentType: 'credit',
+          before: 0,
+          after: 200000,
+        },
+        {
+          rowId: 'r1',
+          monthKey: 101,
+          paymentType: 'debit',
+          before: 0,
+          after: 300000,
+        },
+        {
+          rowId: 'r1',
+          monthKey: 101,
+          paymentType: 'credit',
+          before: 0,
+          after: 400000,
+        },
+        {
+          rowId: 'r2',
+          monthKey: 100,
+          paymentType: 'debit',
+          before: 0,
+          after: 300,
+        },
+        {
+          rowId: 'r2',
+          monthKey: 100,
+          paymentType: 'credit',
+          before: 0,
+          after: 400,
+        },
+        {
+          rowId: 'r2',
+          monthKey: 101,
+          paymentType: 'debit',
+          before: 0,
+          after: 500,
+        },
+        {
+          rowId: 'r2',
+          monthKey: 101,
+          paymentType: 'credit',
+          before: 0,
+          after: 600,
+        },
+      ],
+    });
+  });
+
+  it('descarta y cuenta el Crédito de una fila de ingreso', () => {
+    const r = planPaste(
+      [['1', '2', '3']],
+      { rowId: 'r3', monthKey: 100, slot: 'debit' },
+      rows,
+      split,
+      { cells, paymentView: 'split' }
+    );
+    expect(r).toEqual({
+      pasted: 2,
+      skipped: 1,
+      skippedHiddenOrCollapsed: false,
+      changes: [
+        {
+          rowId: 'r3',
+          monthKey: 100,
+          paymentType: 'debit',
+          before: 0,
+          after: 100,
+        },
+        {
+          rowId: 'r3',
+          monthKey: 101,
+          paymentType: 'debit',
+          before: 0,
+          after: 300,
+        },
+      ],
+    });
+  });
+
+  it('en vista total descarta los totales de gasto y escribe los ingresos', () => {
+    const r = planPaste(
+      [['1', '2'], ['3'], ['4', '5']],
+      { rowId: 'r1', monthKey: 100, slot: 'total' },
+      rows,
+      totalView,
+      { cells, paymentView: 'total' }
+    );
+    expect(r).toEqual({
+      pasted: 2,
+      skipped: 3,
+      skippedHiddenOrCollapsed: false,
+      changes: [
+        {
+          rowId: 'r3',
+          monthKey: 100,
+          paymentType: 'debit',
+          before: 0,
+          after: 400,
+        },
+        {
+          rowId: 'r3',
+          monthKey: 101,
+          paymentType: 'debit',
+          before: 0,
+          after: 500,
+        },
+      ],
+    });
+  });
+
+  it('descarta lo que excede las posiciones restantes', () => {
+    const r = planPaste(
+      [['1', '2', '3', '4', '5']],
+      { rowId: 'r1', monthKey: 102, slot: 'debit' },
+      rows,
+      split,
+      { cells, paymentView: 'split' }
+    );
+    expect(r.pasted).toBe(2);
+    expect(r.skipped).toBe(3);
+    expect(r.changes.map((c) => [c.monthKey, c.paymentType])).toEqual([
+      [102, 'debit'],
+      [102, 'credit'],
+    ]);
+  });
+
+  it('no mapea meses de años colapsados ni subcolumnas ocultas', () => {
+    const visible = buildPositions([100, 102], 'split');
+    const r = planPaste([['1', '2', '3']], anchor, rows, visible, {
+      cells,
+      paymentView: 'split',
+    });
+    expect(r.changes.map((c) => [c.monthKey, c.paymentType])).toEqual([
+      [100, 'debit'],
+      [100, 'credit'],
+      [102, 'debit'],
     ]);
   });
 
   it('las celdas vacías no sobrescriben ni cuentan como omitidas', () => {
-    const r = planPaste([['', '7']], anchor, rows, months, { cells });
-    expect(r.changes).toEqual([
-      { rowId: 'r1', monthKey: 101, before: 0, after: 700 },
-    ]);
-    expect(r.pasted).toBe(1);
-    expect(r.skipped).toBe(0);
+    const r = planPaste([['', '7']], anchor, rows, split, {
+      cells,
+      paymentView: 'split',
+    });
+    expect(r).toEqual({
+      pasted: 1,
+      skipped: 0,
+      skippedHiddenOrCollapsed: false,
+      changes: [
+        {
+          rowId: 'r1',
+          monthKey: 100,
+          paymentType: 'credit',
+          before: 0,
+          after: 700,
+        },
+      ],
+    });
   });
 
   it('valores inválidos se omiten', () => {
-    const r = planPaste([['abc', '-5', '1']], anchor, rows, months, { cells });
+    const r = planPaste([['abc', '-5', '1']], anchor, rows, split, {
+      cells,
+      paymentView: 'split',
+    });
     expect(r.pasted).toBe(1);
     expect(r.skipped).toBe(2);
   });
 
-  it('descarta lo que excede la grilla sin crear meses ni filas', () => {
-    const r = planPaste(
-      [
-        ['1', '2', '3', '4'],
-        ['1', '2', '3', '4'],
-        ['1', '2', '3', '4'],
-        ['1', '2', '3', '4'],
-      ],
-      { rowId: 'r2', monthKey: 101 },
-      rows,
-      months,
-      { cells }
-    );
-    // r2..r3 × 101..102 = 4 celdas
-    expect(r.pasted).toBe(4);
-    expect(r.skipped).toBe(12);
-    expect(new Set(r.changes.map((c) => c.rowId))).toEqual(
-      new Set(['r2', 'r3'])
-    );
-    expect(r.changes.every((c) => months.includes(c.monthKey))).toBe(true);
-  });
-
-  it('salta filas ocultas/colapsadas/de totales: solo avanza por las visibles', () => {
-    // r2 existe pero no es visible
-    const r = planPaste([['1'], ['2']], anchor, ['r1', 'r3'], months, {
+  it('salta filas ocultas: solo avanza por las visibles y avisa', () => {
+    const visibleRows = [rows[0], rows[2]];
+    const r = planPaste([['1'], ['2']], anchor, visibleRows, split, {
       cells,
+      paymentView: 'split',
       allRowIds: ['r1', 'r2', 'r3'],
     });
     expect(r.changes.map((c) => c.rowId)).toEqual(['r1', 'r3']);
     expect(r.skippedHiddenOrCollapsed).toBe(true);
   });
 
-  it('salta columnas que no son meses (p. ej. Total anual)', () => {
-    // monthKeys visibles ya excluyen columnas de total
-    const r = planPaste([['1', '2']], anchor, rows, [100, 102], { cells });
-    expect(r.changes.map((c) => c.monthKey)).toEqual([100, 102]);
-  });
-
   it('si el valor no cambia no genera cambio pero cuenta como pegada', () => {
-    const r = planPaste([['50']], anchor, rows, months, { cells });
-    expect(r.pasted).toBe(1);
-    expect(r.changes).toEqual([]);
+    const r = planPaste([['50']], anchor, rows, split, {
+      cells,
+      paymentView: 'split',
+    });
+    expect(r).toEqual({
+      pasted: 1,
+      skipped: 0,
+      skippedHiddenOrCollapsed: false,
+      changes: [],
+    });
   });
 
   it('ancla fuera de la grilla no pega nada', () => {
-    const r = planPaste([['1']], { rowId: 'zz', monthKey: 100 }, rows, months, {
-      cells,
+    const r = planPaste(
+      [['1']],
+      { rowId: 'zz', monthKey: 100, slot: 'debit' },
+      rows,
+      split,
+      { cells, paymentView: 'split' }
+    );
+    expect(r).toEqual({
+      pasted: 0,
+      skipped: 0,
+      skippedHiddenOrCollapsed: false,
+      changes: [],
     });
-    expect(r.pasted).toBe(0);
-    expect(r.changes).toEqual([]);
   });
 });

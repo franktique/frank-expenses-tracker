@@ -332,6 +332,94 @@ describe('/api/columnar-plans/[id]', () => {
     expect(text).not.toMatch(/updated_at\s*=/);
   });
 
+  it.each(['split', 'total'])(
+    'PATCH de viewState con paymentView %s no incrementa revision',
+    async (paymentView) => {
+      routeSql(() => [planRow({ revision: 5, view_state: { paymentView } })]);
+      const res = await patchPlan(
+        jsonReq('PATCH', { viewState: { paymentView } }),
+        ctx(PLAN_ID)
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        plan: {
+          id: PLAN_ID,
+          name: 'Proyección 2027',
+          startMonthKey: 24324,
+          monthCount: 12,
+          initialBalance: '0.00',
+          viewState: { paymentView },
+          revision: 5,
+          updatedAt: '2026-12-08T00:00:00.000Z',
+        },
+        revision: 5,
+        conflict: false,
+      });
+      const call = mockSql.mock.calls[0];
+      expect(call.slice(1)).toContain(JSON.stringify({ paymentView }));
+      const text = (call[0] as TemplateStringsArray).join('?');
+      expect(text).not.toMatch(/revision\s*=\s*\S*\s*\+\s*1/);
+    }
+  );
+
+  it('PATCH con un paymentView inválido → 400 VALIDATION con el campo', async () => {
+    const res = await patchPlan(
+      jsonReq('PATCH', { viewState: { paymentView: 'both' } }),
+      ctx(PLAN_ID)
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: expect.stringContaining('Invalid'),
+      code: 'VALIDATION',
+      field: 'viewState.paymentView',
+    });
+    expect(mockSql).not.toHaveBeenCalled();
+  });
+
+  it('GET devuelve paymentType en cada celda', async () => {
+    const ROW = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    routeSql((text) => {
+      if (text.includes('FROM columnar_plans')) return [planRow()];
+      if (text.includes('FROM columnar_plan_cells')) {
+        return [
+          {
+            row_id: ROW,
+            month_key: 24324,
+            payment_type: 'debit',
+            amount: '100.00',
+          },
+          {
+            row_id: ROW,
+            month_key: 24324,
+            payment_type: 'credit',
+            amount: '50.00',
+          },
+        ];
+      }
+      return [];
+    });
+    const res = await getPlan(jsonReq('GET'), ctx(PLAN_ID));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      plan: {
+        id: PLAN_ID,
+        name: 'Proyección 2027',
+        startMonthKey: 24324,
+        monthCount: 12,
+        initialBalance: '0.00',
+        viewState: {},
+        revision: 0,
+        updatedAt: '2026-12-08T00:00:00.000Z',
+      },
+      subgroups: [],
+      rows: [],
+      cells: [
+        { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '100.00' },
+        { rowId: ROW, monthKey: 24324, paymentType: 'credit', amount: '50.00' },
+      ],
+    });
+  });
+
   it('PATCH de datos sin baseRevision → 400', async () => {
     const res = await patchPlan(jsonReq('PATCH', { name: 'X' }), ctx(PLAN_ID));
     expect(res.status).toBe(400);

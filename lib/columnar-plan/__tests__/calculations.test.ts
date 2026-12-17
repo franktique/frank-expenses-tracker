@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { computePlanTotals, type PlanTotalsInput } from '../calculations';
+import { cellKey } from '../cell-key';
 import { toMonthKey, monthRange } from '../months';
 import type { ColumnarRow } from '@/types/columnar-plan';
 
@@ -29,14 +30,21 @@ function build(
   count: number,
   rows: ColumnarRow[],
   fill: Record<string, number | ((mk: number) => number)>,
-  initialBalance = 0
+  initialBalance = 0,
+  creditFill: Record<string, number | ((mk: number) => number)> = {}
 ): PlanTotalsInput {
   const cells = new Map<string, number>();
   const monthKeys = monthRange(start, count);
   for (const [rowId, v] of Object.entries(fill)) {
     for (const mk of monthKeys) {
       const amount = typeof v === 'function' ? v(mk) : v;
-      if (amount !== 0) cells.set(`${rowId}:${mk}`, amount);
+      if (amount !== 0) cells.set(cellKey(rowId, mk, 'debit'), amount);
+    }
+  }
+  for (const [rowId, v] of Object.entries(creditFill)) {
+    for (const mk of monthKeys) {
+      const amount = typeof v === 'function' ? v(mk) : v;
+      if (amount !== 0) cells.set(cellKey(rowId, mk, 'credit'), amount);
     }
   }
   return {
@@ -208,5 +216,111 @@ describe('computePlanTotals — firstNegativeMonthKey (SC-007)', () => {
   it('null si nunca es negativo', () => {
     const input = build(JAN27, 3, [row('i', 'income')], { i: 100 }, 0);
     expect(computePlanTotals(input).firstNegativeMonthKey).toBeNull();
+  });
+});
+
+describe('computePlanTotals — débito y crédito', () => {
+  const rows = [
+    row('i', 'income'),
+    row('a', 'expense', { subgroupId: 'sg1' }),
+    row('b', 'expense', { subgroupId: 'sg1' }),
+    row('c', 'expense'),
+    row('s', 'saving'),
+  ];
+  const input = build(
+    JAN27,
+    2,
+    rows,
+    { i: 1000, a: 100, b: 50, c: 30, s: 20 },
+    0,
+    { a: 400, b: 200, c: 70 }
+  );
+  input.subgroups = [{ id: 'sg1', name: 'Hogar', displayOrder: 0 }];
+  const t = computePlanTotals(input);
+  const feb = JAN27 + 1;
+
+  it('Neto y Saldo restan solo el débito: el crédito no los reduce', () => {
+    // 1000 − (100 + 50 + 30) − 20 = 800 por mes
+    expect(t.net[JAN27]).toBe(big(800));
+    expect(t.net[feb]).toBe(big(800));
+    expect(t.cumulativeBalance[JAN27]).toBe(big(800));
+    expect(t.cumulativeBalance[feb]).toBe(big(1600));
+    expect(t.availablePlusSaved[feb]).toBe(big(1640));
+    expect(t.firstNegativeMonthKey).toBeNull();
+  });
+
+  it('un gasto solo a crédito no genera saldo negativo', () => {
+    const only = build(JAN27, 2, [row('g', 'expense')], {}, 0, { g: 500 });
+    const r = computePlanTotals(only);
+    expect(r.net[JAN27]).toBe(big(0));
+    expect(r.cumulativeBalance[feb]).toBe(big(0));
+    expect(r.firstNegativeMonthKey).toBeNull();
+    expect(r.bySection.expense[JAN27]).toBe(big(500));
+  });
+
+  it('la sección de gastos y el subgrupo mantienen el total y exponen cada tipo', () => {
+    expect(t.bySection.expense[JAN27]).toBe(big(850));
+    expect(t.expenseByPayment.debit[JAN27]).toBe(big(180));
+    expect(t.expenseByPayment.credit[JAN27]).toBe(big(670));
+    expect(t.bySubgroup.sg1[JAN27]).toBe(big(750));
+    expect(t.bySubgroupByPayment.sg1.debit[JAN27]).toBe(big(150));
+    expect(t.bySubgroupByPayment.sg1.credit[JAN27]).toBe(big(600));
+  });
+
+  it('totales anuales, totales y promedios por serie', () => {
+    expect(t.yearTotals.a[2027]).toBe(big(1000));
+    expect(t.yearTotals['a:debit'][2027]).toBe(big(200));
+    expect(t.yearTotals['a:credit'][2027]).toBe(big(800));
+    expect(t.rowTotal.a).toBe(big(1000));
+    expect(t.rowTotal['a:debit']).toBe(big(200));
+    expect(t.rowTotal['a:credit']).toBe(big(800));
+    expect(t.rowAverage['a:debit']).toBe(big(100));
+    expect(t.rowAverage['a:credit']).toBe(big(400));
+    expect(t.rowTotal.expense).toBe(big(1700));
+    expect(t.rowTotal['expense:debit']).toBe(big(360));
+    expect(t.rowTotal['expense:credit']).toBe(big(1340));
+    expect(t.yearTotals['subgroup:sg1'][2027]).toBe(big(1500));
+    expect(t.rowTotal['subgroup:sg1:debit']).toBe(big(300));
+    expect(t.rowTotal['subgroup:sg1:credit']).toBe(big(1200));
+    expect(t.rowAverage['subgroup:sg1:credit']).toBe(big(600));
+  });
+
+  it('ingresos, ahorros y neto no tienen series por tipo de pago', () => {
+    expect(t.rowTotal['i:debit']).toBeUndefined();
+    expect(t.rowTotal['s:credit']).toBeUndefined();
+    expect(t.rowTotal['net:debit']).toBeUndefined();
+    expect(t.yearTotals['cumulative:credit']).toBeUndefined();
+  });
+
+  it('el promedio se redondea por serie y puede diferir 1 peso del total', () => {
+    // 3 meses: débito 1 y crédito 1 en un solo mes → 1/3 y 1/3 redondean a 0,
+    // mientras el total 2/3 redondea a 1.
+    const one = build(
+      JAN27,
+      3,
+      [row('g', 'expense')],
+      { g: (mk) => (mk === JAN27 ? 1 : 0) },
+      0,
+      { g: (mk) => (mk === JAN27 ? 1 : 0) }
+    );
+    const r = computePlanTotals(one);
+    expect(r.rowAverage['g:debit']).toBe(big(0));
+    expect(r.rowAverage['g:credit']).toBe(big(0));
+    expect(r.rowAverage.g).toBe(big(1));
+  });
+
+  it('las filas ocultas no suman a las series por tipo de pago', () => {
+    const hidden = build(
+      JAN27,
+      1,
+      [row('h', 'expense', { isHidden: true })],
+      { h: 100 },
+      0,
+      { h: 200 }
+    );
+    const r = computePlanTotals(hidden);
+    expect(r.expenseByPayment.debit[JAN27]).toBe(big(0));
+    expect(r.expenseByPayment.credit[JAN27]).toBe(big(0));
+    expect(r.rowTotal['h:credit']).toBe(big(200));
   });
 });

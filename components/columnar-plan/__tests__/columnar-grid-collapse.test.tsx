@@ -5,6 +5,7 @@ import {
   type ColumnarGridHandle,
 } from '@/components/columnar-plan/columnar-grid';
 import { ColumnarToolbar } from '@/components/columnar-plan/columnar-toolbar';
+import { cellKey } from '@/lib/columnar-plan/cell-key';
 import { computePlanTotals } from '@/lib/columnar-plan/calculations';
 import { monthRange, toMonthKey } from '@/lib/columnar-plan/months';
 import type { ColumnarViewState } from '@/types/columnar-plan';
@@ -16,9 +17,9 @@ const MONTHS = monthRange(START, 24);
 const cells = (() => {
   const m = new Map<string, number>();
   for (const mk of MONTHS) {
-    m.set(`${INCOME}:${mk}`, 10_000_000 * 100);
-    m.set(`${EXPENSE}:${mk}`, 6_000_000 * 100);
-    m.set(`${SAVING}:${mk}`, 1_000_000 * 100);
+    m.set(cellKey(INCOME, mk, 'debit'), 10_000_000 * 100);
+    m.set(cellKey(EXPENSE, mk, 'debit'), 6_000_000 * 100);
+    m.set(cellKey(SAVING, mk, 'debit'), 1_000_000 * 100);
   }
   return m;
 })();
@@ -93,9 +94,15 @@ describe('US3: colapso y totales', () => {
     fireEvent.click(getByRole('button', { name: 'Colapsar Gastos' }));
     expect(container.querySelector(`[data-row="${EXPENSE}"]`)).toBeNull();
     expect(container.querySelector(`[data-row="${INCOME}"]`)).not.toBeNull();
-    const subtotals = q(container, '[data-aggregate="expense"][data-month]');
-    expect(subtotals).toHaveLength(24);
-    expect(subtotals[0].textContent).toContain('6.000.000');
+    const debit = q(container, '[data-aggregate="expense:debit"][data-month]');
+    const credit = q(
+      container,
+      '[data-aggregate="expense:credit"][data-month]'
+    );
+    expect(debit).toHaveLength(24);
+    expect(credit).toHaveLength(24);
+    expect(debit[0].textContent).toContain('6.000.000');
+    expect(credit[0].textContent).toContain('0');
     getByRole('button', { name: 'Expandir Gastos' });
   });
 
@@ -106,7 +113,7 @@ describe('US3: colapso y totales', () => {
     for (const mk of months2027) {
       expect(container.querySelector(`[data-month-header="${mk}"]`)).toBeNull();
       expect(
-        container.querySelector(`[data-cell="${INCOME}:${mk}"]`)
+        container.querySelector(`[data-cell="${INCOME}:${mk}:debit"]`)
       ).toBeNull();
     }
     expect(

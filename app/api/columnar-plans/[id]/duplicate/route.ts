@@ -100,8 +100,10 @@ export async function POST(request: Request, { params }: Ctx) {
         RETURNING id
       ),
       new_cells AS (
-        INSERT INTO columnar_plan_cells (row_id, month_key, amount)
-        SELECT m.new_id, c.month_key, c.amount
+        INSERT INTO columnar_plan_cells (
+          row_id, month_key, payment_type, amount
+        )
+        SELECT m.new_id, c.month_key, c.payment_type, c.amount
         FROM columnar_plan_cells c
         JOIN row_map m ON m.old_id = c.row_id
         RETURNING row_id

@@ -2,6 +2,7 @@
 
 **Branch**: `feat/simulacion-columnar` · **Ruta**: `/simular-columnar` · **Spec**: `specs/001-simulacion-columnar/` (spec, plan, research, data-model, contracts, quickstart, tasks)
 **Estado**: US1–US7 implementadas (326 tests de columnar en verde). Faltan verificaciones manuales (ver al final).
+**Ver también**: [Débito/Crédito, precarga de gastos reales y tirador de relleno](./feat-columnar-debit-credit-fill.md)
 
 ## Qué es
 

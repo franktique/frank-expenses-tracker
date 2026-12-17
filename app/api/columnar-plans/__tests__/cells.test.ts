@@ -57,14 +57,17 @@ describe('PUT /cells', () => {
   });
 
   it('conflict true si baseRevision difiere, pero aplica igual', async () => {
-    ok();
+    ok({ valid_count: 1 });
     const res = await put({
       baseRevision: 10,
       changes: [{ rowId: ROW_A, monthKey: 1, amount: '5' }],
     });
-    const body = await res.json();
-    expect(body.conflict).toBe(true);
-    expect(body.revision).toBe(42);
+    expect(await res.json()).toEqual({
+      revision: 42,
+      conflict: true,
+      applied: 1,
+      skipped: 0,
+    });
   });
 
   it('cuenta en skipped los cambios que la sentencia descartó', async () => {
@@ -76,7 +79,12 @@ describe('PUT /cells', () => {
         { rowId: ROW_B, monthKey: 99999, amount: '10' },
       ],
     });
-    expect(await res.json()).toMatchObject({ applied: 1, skipped: 1 });
+    expect(await res.json()).toEqual({
+      revision: 42,
+      conflict: false,
+      applied: 1,
+      skipped: 1,
+    });
   });
 
   it('applied cuenta celdas únicas, no cambios repetidos (T123)', async () => {
@@ -88,7 +96,12 @@ describe('PUT /cells', () => {
         { rowId: ROW_A, monthKey: 1, amount: '20' },
       ],
     });
-    expect(await res.json()).toMatchObject({ applied: 1, skipped: 0 });
+    expect(await res.json()).toEqual({
+      revision: 42,
+      conflict: false,
+      applied: 1,
+      skipped: 0,
+    });
   });
 
   it('un monto sobre el tope tumba solo ese lote con 400, sin tocar la BD (T119)', async () => {
@@ -146,6 +159,105 @@ describe('PUT /cells', () => {
     expect(mockSql).not.toHaveBeenCalled();
   });
 
+  it('un paymentType inválido responde 400 VALIDATION con el campo', async () => {
+    const res = await put({
+      baseRevision: 0,
+      changes: [
+        { rowId: ROW_A, monthKey: 1, amount: '1' },
+        { rowId: ROW_A, monthKey: 1, paymentType: 'cash', amount: '1' },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: expect.any(String),
+      code: 'VALIDATION',
+      field: 'changes.1.paymentType',
+    });
+    expect(mockSql).not.toHaveBeenCalled();
+  });
+
+  it('débito y crédito de la misma fila y mes son dos celdas distintas', async () => {
+    ok({ valid_count: 2 });
+    const res = await put({
+      baseRevision: 41,
+      changes: [
+        { rowId: ROW_A, monthKey: 24324, paymentType: 'debit', amount: '100' },
+        { rowId: ROW_A, monthKey: 24324, paymentType: 'credit', amount: '50' },
+      ],
+    });
+    expect(await res.json()).toEqual({
+      revision: 42,
+      conflict: false,
+      applied: 2,
+      skipped: 0,
+    });
+    const values = mockSql.mock.calls[0].slice(1);
+    expect(values).toContainEqual(['debit', 'credit']);
+    expect(values).toContainEqual(['100', '50']);
+  });
+
+  it('colapsa duplicados por tipo de pago: gana el último de cada uno', async () => {
+    ok({ valid_count: 2 });
+    await put({
+      baseRevision: 41,
+      changes: [
+        { rowId: ROW_A, monthKey: 1, paymentType: 'credit', amount: '1' },
+        { rowId: ROW_A, monthKey: 1, paymentType: 'debit', amount: '2' },
+        { rowId: ROW_A, monthKey: 1, paymentType: 'credit', amount: '3' },
+      ],
+    });
+    const values = mockSql.mock.calls[0].slice(1);
+    expect(values).toContainEqual(['credit', 'debit']);
+    expect(values).toContainEqual(['3', '2']);
+  });
+
+  it('sin paymentType el cambio se guarda como débito', async () => {
+    ok({ valid_count: 1 });
+    await put({
+      baseRevision: 41,
+      changes: [{ rowId: ROW_A, monthKey: 1, amount: '10' }],
+    });
+    expect(mockSql.mock.calls[0].slice(1)).toContainEqual(['debit']);
+  });
+
+  it('el upsert y el borrado distinguen el tipo de pago', async () => {
+    ok();
+    await put({
+      baseRevision: 41,
+      changes: [
+        { rowId: ROW_A, monthKey: 1, paymentType: 'credit', amount: '0' },
+      ],
+    });
+    const text = (mockSql.mock.calls[0][0] as TemplateStringsArray).join('?');
+    expect(text).toMatch(/ON CONFLICT \(row_id, month_key, payment_type\)/);
+    expect(text).toMatch(/c\.payment_type = v\.payment_type/);
+  });
+
+  it('descarta en SQL el crédito de filas que no son de gasto y lo cuenta en skipped', async () => {
+    ok({ valid_count: 1 });
+    const res = await put({
+      baseRevision: 41,
+      createRows: [{ id: NEW_ROW, section: 'income', name: 'Bono' }],
+      changes: [
+        { rowId: NEW_ROW, monthKey: 24324, paymentType: 'debit', amount: '10' },
+        {
+          rowId: NEW_ROW,
+          monthKey: 24324,
+          paymentType: 'credit',
+          amount: '10',
+        },
+      ],
+    });
+    expect(await res.json()).toEqual({
+      revision: 42,
+      conflict: false,
+      applied: 1,
+      skipped: 1,
+    });
+    const text = (mockSql.mock.calls[0][0] as TemplateStringsArray).join('?');
+    expect(text).toMatch(/payment_type = 'debit' OR pr\.section = 'expense'/);
+  });
+
   it('rechaza lotes vacíos y de más de 24 000 cambios', async () => {
     expect((await put({ baseRevision: 0, changes: [] })).status).toBe(400);
     const big = Array.from({ length: 24001 }, (_, i) => ({
@@ -165,7 +277,12 @@ describe('PUT /cells', () => {
     }));
     const res = await put({ baseRevision: 0, changes: big });
     expect(res.status).toBe(200);
-    expect((await res.json()).applied).toBe(24000);
+    expect(await res.json()).toEqual({
+      revision: 42,
+      conflict: true,
+      applied: 24000,
+      skipped: 0,
+    });
   });
 
   it('createRows se inserta antes de las celdas en la misma sentencia', async () => {
@@ -199,7 +316,8 @@ describe('PUT /cells', () => {
       changes: [{ rowId: NEW_ROW, monthKey: 1, amount: '1' }],
     });
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({
+    expect(await res.json()).toEqual({
+      error: 'Ya existe una fila con ese nombre',
       code: 'NAME_TAKEN',
       field: 'name',
     });

@@ -18,113 +18,308 @@ const req = (qs: string) =>
     `http://localhost/api/columnar-plans/${PLAN_ID}/preload-source?${qs}`
   );
 
-/** Responde según la tabla consultada. */
-function setup(data: {
+interface Data {
   source?: unknown[];
-  categories?: unknown[];
+  simulationBudgets?: unknown[];
+  simulationIncomes?: unknown[];
+  budgets?: unknown[];
+  expenses?: unknown[];
   incomes?: unknown[];
-}) {
+  categories?: unknown[];
+}
+
+/** Responde según la tabla consultada y devuelve el SQL visto. */
+function setup(data: Data) {
   const seen: string[] = [];
   mockSql.mockImplementation((strings: TemplateStringsArray) => {
     const text = strings.join('?');
     seen.push(text);
-    if (/FROM simulations\b|FROM periods\b/.test(text) && !/JOIN/.test(text)) {
+    if (/FROM simulations\b|FROM periods\b/.test(text)) {
       return Promise.resolve(data.source ?? []);
     }
-    if (/simulation_incomes|FROM incomes/.test(text)) {
-      return Promise.resolve(data.incomes ?? []);
+    if (/FROM simulation_budgets/.test(text)) {
+      return Promise.resolve(data.simulationBudgets ?? []);
     }
-    return Promise.resolve(data.categories ?? []);
+    if (/FROM simulation_incomes/.test(text)) {
+      return Promise.resolve(data.simulationIncomes ?? []);
+    }
+    if (/FROM budgets/.test(text)) return Promise.resolve(data.budgets ?? []);
+    if (/FROM expenses/.test(text)) return Promise.resolve(data.expenses ?? []);
+    if (/FROM incomes/.test(text)) return Promise.resolve(data.incomes ?? []);
+    if (/FROM categories/.test(text)) {
+      return Promise.resolve(data.categories ?? []);
+    }
+    return Promise.resolve([]);
   });
   return seen;
 }
 
+const bucket = (
+  category: string,
+  paymentBucket: 'debit' | 'credit',
+  amount: string
+) => ({
+  period_id: PERIOD_ID,
+  category_id: category,
+  bucket: paymentBucket,
+  amount,
+});
+
+const CATEGORY_NAMES = [
+  { id: CAT, name: 'Mercado' },
+  { id: CAT2, name: 'Arriendo' },
+];
+
 beforeEach(() => mockSql.mockReset());
 
 describe('GET preload-source — simulación', () => {
-  it('efectivo + crédito − ahorros, con recorte a 0 y warning', async () => {
+  it('débito = efectivo − ahorro, crédito = crédito − ahorro; recorta negativos a 0', async () => {
     const seen = setup({
       source: [{ id: 7, name: 'Sim enero' }],
-      categories: [
-        { category_id: CAT, name: 'Arriendo', amount: '1500000.00' },
-        { category_id: CAT2, name: 'Mercado', amount: '-250.50' },
+      simulationBudgets: [
+        {
+          category_id: CAT2,
+          name: 'Arriendo',
+          debit: '1500000.00',
+          credit: '0',
+        },
+        {
+          category_id: CAT,
+          name: 'Mercado',
+          debit: '-250.50',
+          credit: '90000.50',
+        },
       ],
-      incomes: [{ name: 'Salario', amount: '10000000.00' }],
+      simulationIncomes: [{ name: 'Salario', amount: '10000000.00' }],
     });
     const res = await GET(req('type=simulation&sourceId=7'), ctx);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       source: { type: 'simulation', id: '7', name: 'Sim enero' },
       categories: [
-        { categoryId: CAT, categoryName: 'Arriendo', amount: '1500000' },
-        { categoryId: CAT2, categoryName: 'Mercado', amount: '0' },
+        {
+          categoryId: CAT2,
+          categoryName: 'Arriendo',
+          debit: '1500000',
+          credit: '0',
+        },
+        {
+          categoryId: CAT,
+          categoryName: 'Mercado',
+          debit: '0',
+          credit: '90000.50',
+        },
       ],
       incomes: [{ name: 'Salario', amount: '10000000' }],
-      warnings: [`NEGATIVE_CLAMPED:${CAT2}`],
+      warnings: [`NEGATIVE_CLAMPED:${CAT}:debit`],
     });
     const sql = seen.join('\n');
-    expect(sql).toMatch(/ahorro_efectivo_amount/);
-    expect(sql).toMatch(/ahorro_credito_amount/);
-    expect(sql).toMatch(/simulation_incomes/);
+    expect(sql).toMatch(/efectivo_amount[\s\S]*ahorro_efectivo_amount/);
+    expect(sql).toMatch(/credito_amount[\s\S]*ahorro_credito_amount/);
   });
 
   it('simulación inexistente → 404 SOURCE_NOT_FOUND', async () => {
     setup({ source: [] });
     const res = await GET(req('type=simulation&sourceId=99'), ctx);
     expect(res.status).toBe(404);
-    expect((await res.json()).code).toBe('SOURCE_NOT_FOUND');
+    expect(await res.json()).toEqual({
+      error: 'Fuente de precarga no encontrada',
+      code: 'SOURCE_NOT_FOUND',
+    });
   });
 
   it('sourceId no numérico → 404 SOURCE_NOT_FOUND', async () => {
     setup({});
     const res = await GET(req('type=simulation&sourceId=abc'), ctx);
     expect(res.status).toBe(404);
-    expect((await res.json()).code).toBe('SOURCE_NOT_FOUND');
+    expect(await res.json()).toEqual({
+      error: 'Fuente de precarga no encontrada',
+      code: 'SOURCE_NOT_FOUND',
+    });
   });
 });
 
-describe('GET preload-source — periodo', () => {
-  it('suma budgets de todos los métodos de pago e ingresos por descripción', async () => {
+describe('GET preload-source — presupuesto de un periodo', () => {
+  it('separa débito y crédito del presupuesto y ordena por nombre', async () => {
     const seen = setup({
       source: [{ id: PERIOD_ID, name: 'Enero 2027' }],
-      categories: [
-        { category_id: CAT, name: 'Arriendo', amount: '1800000.00' },
+      budgets: [
+        bucket(CAT, 'debit', '300000.00'),
+        bucket(CAT, 'credit', '100000.00'),
+        bucket(CAT2, 'debit', '1800000.00'),
       ],
+      categories: CATEGORY_NAMES,
       incomes: [{ name: 'Salario', amount: '9000000.00' }],
     });
     const res = await GET(req(`type=period&sourceId=${PERIOD_ID}`), ctx);
     expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.source).toEqual({
-      type: 'period',
-      id: PERIOD_ID,
-      name: 'Enero 2027',
+    expect(await res.json()).toEqual({
+      source: { type: 'period', id: PERIOD_ID, name: 'Enero 2027' },
+      categories: [
+        {
+          categoryId: CAT2,
+          categoryName: 'Arriendo',
+          debit: '1800000',
+          credit: '0',
+        },
+        {
+          categoryId: CAT,
+          categoryName: 'Mercado',
+          debit: '300000',
+          credit: '100000',
+        },
+      ],
+      incomes: [{ name: 'Salario', amount: '9000000' }],
+      warnings: [],
     });
-    expect(body.categories[0].amount).toBe('1800000');
-    expect(body.incomes).toEqual([{ name: 'Salario', amount: '9000000' }]);
-    expect(body.warnings).toEqual([]);
     const sql = seen.join('\n');
-    expect(sql).toMatch(/SUM\(b\.expected_amount\)/);
-    expect(sql).not.toMatch(/payment_method\s*=/);
-    expect(sql).toMatch(/GROUP BY[\s\S]*description/);
+    expect(sql).toMatch(/FROM budgets/);
+    expect(sql).not.toMatch(/FROM expenses/);
   });
 
-  it('periodo inexistente o id inválido → 404 SOURCE_NOT_FOUND', async () => {
+  it('periodo inexistente → 404 SOURCE_NOT_FOUND', async () => {
     setup({ source: [] });
-    let res = await GET(req(`type=period&sourceId=${PERIOD_ID}`), ctx);
+    const res = await GET(req(`type=period&sourceId=${PERIOD_ID}`), ctx);
     expect(res.status).toBe(404);
-    expect((await res.json()).code).toBe('SOURCE_NOT_FOUND');
-    res = await GET(req('type=period&sourceId=not-a-uuid'), ctx);
+    expect(await res.json()).toEqual({
+      error: 'Fuente de precarga no encontrada',
+      code: 'SOURCE_NOT_FOUND',
+    });
+  });
+
+  it('id con formato inválido → 404 SOURCE_NOT_FOUND', async () => {
+    setup({});
+    const res = await GET(req('type=period&sourceId=not-a-uuid'), ctx);
     expect(res.status).toBe(404);
-    expect((await res.json()).code).toBe('SOURCE_NOT_FOUND');
+    expect(await res.json()).toEqual({
+      error: 'Fuente de precarga no encontrada',
+      code: 'SOURCE_NOT_FOUND',
+    });
   });
 });
 
-describe('GET preload-source — validación', () => {
-  it('type inválido → 400 VALIDATION', async () => {
+describe('GET preload-source — gastos reales de un periodo', () => {
+  it('30 000 efectivo + 20 000 débito + 40 000 crédito (sin pendientes ni transferencias) → débito 50 000, crédito 40 000', async () => {
+    const seen = setup({
+      source: [{ id: PERIOD_ID, name: 'Enero 2027' }],
+      // La BD ya agrupó: efectivo y débito suman en el bucket debit; el
+      // pendiente de 10 000 y la transferencia de 5 000 quedan fuera por el WHERE.
+      expenses: [
+        bucket(CAT, 'debit', '50000.00'),
+        bucket(CAT, 'credit', '40000.00'),
+      ],
+      categories: [CATEGORY_NAMES[0]],
+      incomes: [{ name: 'Salario', amount: '8000000.00' }],
+    });
+    const res = await GET(
+      req(`type=period_actuals&sourceId=${PERIOD_ID}`),
+      ctx
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      source: { type: 'period_actuals', id: PERIOD_ID, name: 'Enero 2027' },
+      categories: [
+        {
+          categoryId: CAT,
+          categoryName: 'Mercado',
+          debit: '50000',
+          credit: '40000',
+        },
+      ],
+      incomes: [{ name: 'Salario', amount: '8000000' }],
+      warnings: [],
+    });
+    const sql = seen.join('\n');
+    expect(sql).toMatch(/FROM expenses/);
+    expect(sql).toMatch(/pending/);
+    expect(sql).toMatch(/destination_fund_id IS NULL/);
+    expect(sql).not.toMatch(/FROM budgets/);
+  });
+
+  it('una categoría con un solo bucket lleva "0" en el otro', async () => {
+    setup({
+      source: [{ id: PERIOD_ID, name: 'Enero 2027' }],
+      expenses: [bucket(CAT, 'credit', '12.50')],
+      categories: [CATEGORY_NAMES[0]],
+    });
+    const res = await GET(
+      req(`type=period_actuals&sourceId=${PERIOD_ID}`),
+      ctx
+    );
+    expect(await res.json()).toEqual({
+      source: { type: 'period_actuals', id: PERIOD_ID, name: 'Enero 2027' },
+      categories: [
+        {
+          categoryId: CAT,
+          categoryName: 'Mercado',
+          debit: '0',
+          credit: '12.50',
+        },
+      ],
+      incomes: [],
+      warnings: [],
+    });
+  });
+
+  it('un periodo sin gastos devuelve categorías vacías', async () => {
+    setup({ source: [{ id: PERIOD_ID, name: 'Enero 2027' }] });
+    const res = await GET(
+      req(`type=period_actuals&sourceId=${PERIOD_ID}`),
+      ctx
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      source: { type: 'period_actuals', id: PERIOD_ID, name: 'Enero 2027' },
+      categories: [],
+      incomes: [],
+      warnings: [],
+    });
+  });
+});
+
+describe('GET preload-source — errores', () => {
+  it('type desconocido → 400 VALIDATION con field type', async () => {
     setup({});
     const res = await GET(req('type=otro&sourceId=1'), ctx);
     expect(res.status).toBe(400);
-    expect((await res.json()).code).toBe('VALIDATION');
+    expect(await res.json()).toEqual({
+      error: expect.any(String),
+      code: 'VALIDATION',
+      field: 'type',
+    });
+  });
+
+  it('sourceId vacío → 400 VALIDATION con field sourceId', async () => {
+    setup({});
+    const res = await GET(req('type=period&sourceId='), ctx);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: expect.any(String),
+      code: 'VALIDATION',
+      field: 'sourceId',
+    });
+  });
+
+  it('id de plan inválido → 404 PLAN_NOT_FOUND', async () => {
+    setup({});
+    const res = await GET(req('type=period&sourceId=1'), {
+      params: Promise.resolve({ id: 'no-es-uuid' }),
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      error: 'Plan no encontrado',
+      code: 'PLAN_NOT_FOUND',
+    });
+  });
+
+  it('fallo de la BD → 500 INTERNAL', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockSql.mockRejectedValue(new Error('boom'));
+    const res = await GET(req(`type=period&sourceId=${PERIOD_ID}`), ctx);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({
+      error: 'Error interno del servidor',
+      code: 'INTERNAL',
+    });
   });
 });

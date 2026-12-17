@@ -73,4 +73,49 @@ describe('useColumnarPlan viewState', () => {
     const fetchOrder = (api.fetchPlan as jest.Mock).mock.invocationCallOrder[1];
     expect(patchOrder).toBeLessThan(fetchOrder);
   });
+
+  it('paymentView arranca en split, cambia sin revisión ni deshacer y se guarda con debounce', async () => {
+    const { result } = renderHook(() => useColumnarPlan('p1'));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.paymentView).toBe('split');
+
+    act(() => result.current.setPaymentView('total'));
+    expect(result.current.paymentView).toBe('total');
+    expect(result.current.canUndo).toBe(false);
+    expect(result.current.plan?.revision).toBe(3);
+    expect(api.patchPlan).not.toHaveBeenCalled();
+
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(api.patchPlan).toHaveBeenCalledTimes(1);
+    expect(api.patchPlan).toHaveBeenCalledWith('p1', {
+      viewState: { collapsedYears: [2027], paymentView: 'total' },
+    });
+  });
+
+  it('un paymentView guardado como total se restaura al cargar', async () => {
+    (api.fetchPlan as jest.Mock).mockResolvedValue({
+      ...detail,
+      plan: {
+        ...detail.plan,
+        viewState: { paymentView: 'total' },
+      },
+    });
+    const { result } = renderHook(() => useColumnarPlan('p1'));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.paymentView).toBe('total');
+    expect(result.current.viewState).toEqual({ paymentView: 'total' });
+  });
+
+  it('un paymentView inválido guardado se descarta y vuelve a split', async () => {
+    (api.fetchPlan as jest.Mock).mockResolvedValue({
+      ...detail,
+      plan: { ...detail.plan, viewState: { paymentView: 'otra' } },
+    });
+    const { result } = renderHook(() => useColumnarPlan('p1'));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.paymentView).toBe('split');
+    expect(result.current.viewState).toEqual({});
+  });
 });

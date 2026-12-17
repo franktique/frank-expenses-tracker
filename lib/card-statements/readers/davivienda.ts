@@ -1,4 +1,5 @@
 import { parseDate, parseEnglishAmount } from '../format';
+import { totalBalanceOf } from '../balance';
 import type { FeeType, StatementLine } from '@/types/card-statements';
 import type { Page } from '../text-layout';
 import {
@@ -22,6 +23,13 @@ const ENTRY = new RegExp(
 const OTHER_FEE = new RegExp(
   `^(\\d{2}[A-Za-z]{3}\\d{4}) (.+?) \\d{8} ${MONEY}$`
 );
+
+/** Etiquetas del saldo total, en el orden en que se prueban. */
+const PRINTED_BALANCE_LABELS = [
+  'Saldo total',
+  'Deuda total',
+  'Saldo a la fecha',
+];
 
 /** Empieza con fecha y trae un valor: es un movimiento, se entienda o no. */
 const STARTS_WITH_DATE = /^\d{2}[A-Za-z]{3}\d{4}\b/;
@@ -143,10 +151,11 @@ export const daviviendaReader: Reader = {
           .join(' ')
       )
       .join('\n');
-    const box = (label: string) => {
+    const printedBox = (label: string) => {
       const m = new RegExp(`^\\+?${label} ${MONEY}$`, 'm').exec(leftText);
-      return m ? parseEnglishAmount(m[1]) : 0;
+      return m ? parseEnglishAmount(m[1]) : null;
     };
+    const box = (label: string) => printedBox(label) ?? 0;
     const minimumPayment = parseEnglishAmount(
       requireMatch(
         leftText,
@@ -192,6 +201,17 @@ export const daviviendaReader: Reader = {
     const purchases = lines.filter(
       (l) => l.type === 'purchase' || l.type === 'cash_advance'
     );
+    const computedBalance = totalBalanceOf({ minimumPayment, lines });
+    const printedBalance = PRINTED_BALANCE_LABELS.map((label) =>
+      printedBox(label)
+    ).find((v): v is number => v !== null);
+    const balance =
+      printedBalance === undefined
+        ? computedBalance
+        : {
+            totalBalance: printedBalance,
+            totalBalanceSource: 'printed' as const,
+          };
     const fees = lines.filter((l) => l.type === 'fee' || l.type === 'late');
 
     return {
@@ -204,6 +224,7 @@ export const daviviendaReader: Reader = {
       dueDate: dueDateText ? parseDate(dueDateText[1]) : null,
       minimumPayment,
       totalPayment,
+      ...balance,
       status,
       lines,
       sumChecks: [
@@ -225,6 +246,15 @@ export const daviviendaReader: Reader = {
             box('Otros cargos')
         ),
         sumCheck('Pago mínimo', sumOf(lines, amountDue), minimumPayment),
+        ...(printedBalance === undefined
+          ? []
+          : [
+              sumCheck(
+                'Saldo total',
+                computedBalance.totalBalance,
+                printedBalance
+              ),
+            ]),
         // Un renglón raro puede no mover los totales: se avisa igual.
         ...(unread === null
           ? []

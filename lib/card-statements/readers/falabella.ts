@@ -1,4 +1,5 @@
 import { parseDate, parseColombianAmount } from '../format';
+import { totalBalanceOf } from '../balance';
 import type {
   FeeType,
   StatementLine,
@@ -129,6 +130,10 @@ function tryDate(t: string): string | null {
   }
 }
 
+/** Claves de la caja de la carátula donde el banco puede imprimir el saldo total. */
+const PRINTED_BALANCE_KEYS = ['saldo total', 'deuda total', 'saldo a la fecha'];
+const BALANCE_IN_COVER = /saldo total(?: a la fecha)?:?\s*\$\s*([\d.]+,\d{2})/i;
+
 export const falabellaReader: Reader = {
   recognizes: (pages) => /Tarjeta de Crédito CMR/i.test(textOf(pages)),
   read: (pages) => {
@@ -215,6 +220,20 @@ export const falabellaReader: Reader = {
     );
     const insurance = lines.filter((l) => l.fee === 'insurance');
 
+    const computedBalance = totalBalanceOf({ minimumPayment, lines });
+    const coverBalance = BALANCE_IN_COVER.exec(text);
+    const printedBalance =
+      PRINTED_BALANCE_KEYS.map((k) => box.get(k)).find(
+        (v): v is number => v !== undefined
+      ) ?? (coverBalance ? parseColombianAmount(coverBalance[1]) : undefined);
+    const balance =
+      printedBalance === undefined
+        ? computedBalance
+        : {
+            totalBalance: printedBalance,
+            totalBalanceSource: 'printed' as const,
+          };
+
     return {
       bank: 'falabella',
       holder,
@@ -225,6 +244,7 @@ export const falabellaReader: Reader = {
       dueDate: dueDate ? parseDate(dueDate[1]) : null,
       minimumPayment,
       totalPayment: parseColombianAmount(totals[2]),
+      ...balance,
       status: null,
       lines,
       sumChecks: [
@@ -239,6 +259,15 @@ export const falabellaReader: Reader = {
           fromBox('seguro de vida deudor')
         ),
         sumCheck('Pago mínimo', sumOf(lines, amountDue), minimumPayment),
+        ...(printedBalance === undefined
+          ? []
+          : [
+              sumCheck(
+                'Saldo total',
+                computedBalance.totalBalance,
+                printedBalance
+              ),
+            ]),
       ],
       foreignSections: foreignSections(pages),
     };

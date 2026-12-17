@@ -35,6 +35,7 @@ function evidence(l: ReconciledLine, cards: AppCard[]): string[] {
   const registered = `"${g.description}", ${formatPesos(g.amount)}, ${shortDate(g.date)}`;
   switch (l.verdict) {
     case 'wrong_card':
+    case 'wrong_payment_method':
       texts.push(
         `${l.amountOnly ? 'Con otro nombre, la' : 'La'} registraste ${placeOf(g, cards)}: ${registered}.`
       );

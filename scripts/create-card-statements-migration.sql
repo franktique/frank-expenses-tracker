@@ -23,3 +23,14 @@ CREATE TABLE IF NOT EXISTS card_statement_decisions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (statement_id, line_key)
 );
+-- line_key: clave de la línea del extracto, o expense|<id> para un gasto sin cobro.
+CREATE TABLE IF NOT EXISTS card_statement_fixes (
+  statement_id UUID NOT NULL
+    REFERENCES card_statements(id) ON DELETE CASCADE,
+  line_key TEXT NOT NULL,
+  fix_type VARCHAR(30) NOT NULL CHECK (fix_type IN ('move_card', 'to_credit', 'amount', 'register', 'delete_duplicate')),
+  expense_id UUID NULL,
+  before JSONB NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (statement_id, line_key)
+);

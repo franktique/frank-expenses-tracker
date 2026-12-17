@@ -783,6 +783,7 @@ export function ExpensesView() {
                               is_active:
                                 expense.credit_card_info.is_active ?? true,
                               cutoff_day: null,
+                              credit_limit: null,
                               created_at: '',
                               updated_at: '',
                             };

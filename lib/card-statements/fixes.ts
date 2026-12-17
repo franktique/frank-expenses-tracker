@@ -30,6 +30,18 @@ export function fixCard(l: ReconciledLine, e: StoredStatement): ExpenseChange {
   return { credit_card_id: e.creditCardId, payment_method: 'credit' };
 }
 
+/** Pasa a crédito, en la tarjeta del extracto, un gasto en efectivo o débito. */
+export function fixPaymentMethod(
+  l: ReconciledLine,
+  e: StoredStatement
+): ExpenseChange {
+  if (l.decision) return no(alreadyDecided);
+  if (l.verdict !== 'wrong_payment_method' || !l.expenses[0])
+    return no('Este cobro no está registrado con otro medio de pago');
+  if (!e.creditCardId) return no('El extracto no tiene tarjeta en la app');
+  return { payment_method: 'credit', credit_card_id: e.creditCardId };
+}
+
 /** Deja el gasto con el valor que cobra el banco. */
 export function fixAmount(l: ReconciledLine): ExpenseChange {
   if (l.decision) return no(alreadyDecided);

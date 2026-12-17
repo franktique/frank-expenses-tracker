@@ -38,7 +38,11 @@ interface Charge {
 
 type Backing = {
   expenses: RegisteredExpense[];
-  verdict: 'matches' | 'wrong_card' | 'different_amount';
+  verdict:
+    | 'matches'
+    | 'wrong_card'
+    | 'wrong_payment_method'
+    | 'different_amount';
   amountOnly?: boolean;
 };
 
@@ -211,15 +215,13 @@ export function reconcile(input: MatchInput): ReconciliationResult {
     (c, g) =>
       confirmedPairs.has(pairId(c, g)) && accepts(c, g) ? 1 : null;
   pair(confirmed(onItsCard), 'matches');
-  pair(
-    confirmed((c, g) => !onItsCard(c, g)),
-    'wrong_card'
-  );
+  pair(confirmed(onOther), 'wrong_card');
+  pair(confirmed(notCredit), 'wrong_payment_method');
   pair(byName(7, onItsCard), 'matches');
   pair(INSTALLMENT_WEIGHT, 'matches');
   matchSplits(charges, purchases, backing, used, isRejected);
   pair(byName(7, onOther), 'wrong_card');
-  pair(byName(3, notCredit), 'wrong_card');
+  pair(byName(3, notCredit), 'wrong_payment_method');
   pair(byExactAmount(3, onItsCard), 'matches', true);
   pair(byExactAmount(2, onOther), 'wrong_card', true);
   pair(OTHER_AMOUNT_WEIGHT, 'different_amount');
@@ -595,6 +597,7 @@ function leftoversOf(
 
 const UNRESOLVED: Verdict[] = [
   'wrong_card',
+  'wrong_payment_method',
   'different_amount',
   'unregistered',
   'suspicious',

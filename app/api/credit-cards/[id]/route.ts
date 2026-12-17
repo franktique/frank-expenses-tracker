@@ -6,6 +6,12 @@ import {
   CREDIT_CARD_ERROR_MESSAGES,
 } from '@/types/credit-cards';
 
+/** BIGINT llega como texto desde Neon: el cupo se expone como número o null. */
+const withLimit = <T extends { credit_limit?: unknown }>(card: T) => ({
+  ...card,
+  credit_limit: card.credit_limit == null ? null : Number(card.credit_limit),
+});
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -26,7 +32,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(creditCard);
+    return NextResponse.json(withLimit(creditCard));
   } catch (error) {
     console.error('Error fetching credit card:', error);
     return NextResponse.json(
@@ -134,6 +140,11 @@ export async function PUT(
         setClauses.push(`cutoff_day = $${values.length + 1}`);
         values.push(updateData.cutoff_day);
       }
+      if (updateData.credit_limit !== undefined) {
+        setClauses.push(`credit_limit = $${values.length + 1}`);
+        // 0 means "no limit": it is stored as null.
+        values.push(updateData.credit_limit || null);
+      }
 
       if (setClauses.length > 0) {
         const query = `
@@ -152,7 +163,7 @@ export async function PUT(
       }
     }
 
-    return NextResponse.json(updatedCard);
+    return NextResponse.json(withLimit(updatedCard));
   } catch (error) {
     console.error('Error updating credit card:', error);
     return NextResponse.json(

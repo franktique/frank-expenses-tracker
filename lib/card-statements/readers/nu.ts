@@ -206,6 +206,8 @@ export const nuReader: Reader = {
       dueDate: parseDate(dates[1]),
       minimumPayment,
       totalPayment: minimumPayment + remaining,
+      totalBalance: minimumPayment + remaining,
+      totalBalanceSource: 'computed',
       status: null,
       lines,
       sumChecks: [

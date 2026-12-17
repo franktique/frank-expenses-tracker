@@ -5,6 +5,12 @@ import {
   CREDIT_CARD_ERROR_MESSAGES,
 } from '@/types/credit-cards';
 
+/** BIGINT llega como texto desde Neon: el cupo se expone como número o null. */
+const withLimit = <T extends { credit_limit?: unknown }>(card: T) => ({
+  ...card,
+  credit_limit: card.credit_limit == null ? null : Number(card.credit_limit),
+});
+
 export async function GET() {
   try {
     const creditCards = await sql`
@@ -15,6 +21,7 @@ export async function GET() {
         last_four_digits,
         is_active,
         cutoff_day,
+        credit_limit,
         created_at,
         updated_at
       FROM credit_cards
@@ -22,7 +29,7 @@ export async function GET() {
     `;
 
     return NextResponse.json({
-      credit_cards: creditCards,
+      credit_cards: creditCards.map(withLimit),
       total_count: creditCards.length,
     });
   } catch (error) {
@@ -50,8 +57,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { bank_name, franchise, last_four_digits, is_active, cutoff_day } =
-      validationResult.data;
+    const {
+      bank_name,
+      franchise,
+      last_four_digits,
+      is_active,
+      cutoff_day,
+      credit_limit,
+    } = validationResult.data;
 
     // Check for duplicate credit card (same bank + franchise + last four digits)
     const existingCard = await sql`
@@ -73,10 +86,10 @@ export async function POST(request: NextRequest) {
 
     // Create the credit card
     const [newCreditCard] = await sql`
-      INSERT INTO credit_cards (bank_name, franchise, last_four_digits, is_active, cutoff_day)
+      INSERT INTO credit_cards (bank_name, franchise, last_four_digits, is_active, cutoff_day, credit_limit)
       VALUES (${bank_name}, ${franchise}, ${last_four_digits}, ${
         is_active ?? true
-      }, ${cutoff_day ?? null})
+      }, ${cutoff_day ?? null}, ${credit_limit || null})
       RETURNING
         id,
         bank_name,
@@ -84,6 +97,7 @@ export async function POST(request: NextRequest) {
         last_four_digits,
         is_active,
         cutoff_day,
+        credit_limit,
         created_at,
         updated_at
     `;
@@ -91,7 +105,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        credit_card: newCreditCard,
+        credit_card: withLimit(newCreditCard),
         message: CREDIT_CARD_ERROR_MESSAGES.CREDIT_CARD_CREATE_SUCCESS,
       },
       { status: 201 }

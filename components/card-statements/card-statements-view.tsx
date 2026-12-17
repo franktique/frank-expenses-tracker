@@ -19,6 +19,7 @@ import { useBudget } from '@/context/budget-context';
 import {
   fixAmount,
   fixCard,
+  fixPaymentMethod,
   type ExpenseChange,
 } from '@/lib/card-statements/fixes';
 import { pairKey } from '@/lib/card-statements/matching';
@@ -123,7 +124,9 @@ export function CardStatementsView() {
       if (!e || !g) return;
       change(
         l,
-        fixCard(l, e),
+        l.verdict === 'wrong_payment_method'
+          ? fixPaymentMethod(l, e)
+          : fixCard(l, e),
         {
           credit_card_id: g.creditCardId,
           payment_method: g.method as ExpenseChange['payment_method'],

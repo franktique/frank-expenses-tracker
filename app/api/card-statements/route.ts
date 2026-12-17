@@ -1,11 +1,38 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { loadReconciliation } from '@/lib/card-statements/server';
+import {
+  findPeriodByMonth,
+  loadMonthReconciliation,
+  loadReconciliation,
+} from '@/lib/card-statements/server';
 import { isMissingTable } from '@/lib/card-statements/tables';
 import { resolvePeriodById, resolveRequestPeriod } from '@/lib/period-resolver';
 
-/** GET /api/card-statements[?period_id=] */
+/** GET /api/card-statements[?period_id=|?month=&year=] */
 export async function GET(request: NextRequest) {
   try {
+    const monthParam = request.nextUrl.searchParams.get('month');
+    const yearParam = request.nextUrl.searchParams.get('year');
+    if (monthParam !== null || yearParam !== null) {
+      const month = Number(monthParam);
+      const year = Number(yearParam);
+      if (
+        monthParam === null ||
+        yearParam === null ||
+        !Number.isInteger(month) ||
+        !Number.isInteger(year) ||
+        month < 0 ||
+        month > 11
+      ) {
+        return NextResponse.json(
+          { code: 'invalid', error: 'Mes o año inválido' },
+          { status: 400 }
+        );
+      }
+      const period = await findPeriodByMonth(month, year);
+      return NextResponse.json(
+        await loadMonthReconciliation({ month, year }, period)
+      );
+    }
     const id = request.nextUrl.searchParams.get('period_id');
     const period = id
       ? await resolvePeriodById(id)

@@ -72,6 +72,40 @@ describe('API gate', () => {
     expect(response.headers.get('X-Session-Required')).toBe('1');
   });
 
+  const CARD_ROUTES: [string, string][] = [
+    ['GET', '/api/debt-obligations/cards'],
+    ['POST', '/api/card-statements/fixes'],
+    ['DELETE', '/api/card-statements/fixes'],
+    ['PUT', '/api/credit-cards/x'],
+    ['GET', '/api/migrate-credit-card-limit'],
+    ['POST', '/api/migrate-credit-card-limit'],
+  ];
+
+  it.each(CARD_ROUTES)(
+    'refuses %s %s without a session',
+    async (method, path) => {
+      const response = await call(path, {}, method);
+      expect(response.status).toBe(401);
+      expect(response.headers.get('X-Session-Required')).toBe('1');
+      expect(await response.json()).toEqual({
+        error: 'Tu sesión terminó. Ingresa de nuevo.',
+      });
+    }
+  );
+
+  it.each(CARD_ROUTES)(
+    'lets a valid token into %s %s',
+    async (method, path) => {
+      const token = await createSession();
+      expect(
+        passes(await call(path, { cookie: `budget_session=${token}` }, method))
+      ).toBe(true);
+      expect(
+        passes(await call(path, { authorization: `Bearer ${token}` }, method))
+      ).toBe(true);
+    }
+  );
+
   it('lets in a valid cookie or mobile token', async () => {
     const token = await createSession();
     expect(

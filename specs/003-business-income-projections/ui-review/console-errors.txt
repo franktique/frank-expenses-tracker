@@ -1,0 +1,46 @@
+[1440x900] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[1440x900] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[1440x900] [error] http://localhost:3107/login :: Database status check failed: Tu sesión terminó. Ingresa de nuevo.
+[1440x900] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/ :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [warning] http://localhost:3107/ :: [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree.
+[1440x900] [error] http://localhost:3107/simular-ingresos :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/nuevo :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/nuevo :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/comparar?ids=00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002 :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/comparar?ids=00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002 :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/comparar?ids=00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002 :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/00000000-0000-0000-0000-000000000001 :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/00000000-0000-0000-0000-000000000001 :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[1440x900] [error] http://localhost:3107/simular-ingresos/00000000-0000-0000-0000-000000000001 :: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[390x844] [pageerror] http://localhost:3107/login? :: Invalid or unexpected token
+[390x844] [error] http://localhost:3107/simular-ingresos :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/simular-ingresos :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/simular-ingresos :: Database status check failed: Tu sesión terminó. Ingresa de nuevo.
+[390x844] [error] http://localhost:3107/simular-ingresos :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Database status check failed: Tu sesión terminó. Ingresa de nuevo.
+[390x844] [error] http://localhost:3107/simular-ingresos/nuevo :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/simular-ingresos/nuevo :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/simular-ingresos/nuevo :: Database status check failed: Tu sesión terminó. Ingresa de nuevo.
+[390x844] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Database status check failed: Tu sesión terminó. Ingresa de nuevo.
+[390x844] [error] http://localhost:3107/simular-ingresos/comparar?ids=00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002 :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/simular-ingresos/comparar?ids=00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002 :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/simular-ingresos/comparar?ids=00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002 :: Database status check failed: Tu sesión terminó. Ingresa de nuevo.
+[390x844] [error] http://localhost:3107/simular-ingresos/comparar?ids=00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002 :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[390x844] [error] http://localhost:3107/login :: Database status check failed: Tu sesión terminó. Ingresa de nuevo.
+[390x844] [pageerror] http://localhost:3107/simular-ingresos/00000000-0000-0000-0000-000000000001 :: Invalid or unexpected token

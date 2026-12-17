@@ -13,7 +13,7 @@ The Budget Tracker organizes spending into categories and time periods, compares
 - **Multi-Fund Schema**: Expenses and income are attributed to named funds with individual balances
 - **Fund Transfers**: An expense carrying both a source and destination fund models a transfer between funds
 - **Balance Tracking**: Fund balances are kept up to date as expenses and income are recorded
-> **Note**: Funds currently have no dedicated management UI. They are seeded by `/api/migrate-fondos`, the default fund is chosen in application settings, and balances are maintained by the expense and income API routes. Aggregate endpoints exist under `/api/dashboard/funds/` (`balances`, `transfers`) but are not yet wired into any view.
+  > **Note**: Funds currently have no dedicated management UI. They are seeded by `/api/migrate-fondos`, the default fund is chosen in application settings, and balances are maintained by the expense and income API routes. Aggregate endpoints exist under `/api/dashboard/funds/` (`balances`, `transfers`) but are not yet wired into any view.
 
 ### 📊 Budget Planning & Tracking
 
@@ -147,6 +147,78 @@ npm run dev
 - `npm run test` - Run Jest tests
 - `npm run test:watch` - Run tests in watch mode
 - `npm run test:coverage` - Generate test coverage report
+
+## Cómo ejecutar `pnpm check`
+
+`pnpm check` es el único comando de puertas. Corre, en este orden, cada parte y no se detiene cuando una falla: al final imprime un resumen ✅/❌ por parte y sale con código distinto de cero si alguna falló. Si `build` falla, `test:e2e` se reporta como "no corrió (build rojo)" y cuenta como fallo.
+
+| Parte          | Comando                 | Qué corre                                                                                |
+| -------------- | ----------------------- | ---------------------------------------------------------------------------------------- |
+| Lint y formato | `pnpm check:lint`       | `next lint` y `prettier --check .` (no analizan `smoke-tests/` ni `specs/`)              |
+| Tipos          | `pnpm check:types`      | `tsc --noEmit` (el resumen muestra el conteo actual junto al de la línea base)           |
+| Unitarias      | `pnpm test:unit`        | `jest` (sin base de datos)                                                               |
+| Integración    | `pnpm test:integration` | pruebas de rutas con `sql` simulado y la suite de persistencia contra la base de pruebas |
+| Build          | `pnpm build`            | `next build`                                                                             |
+| Navegador      | `pnpm test:e2e`         | Playwright, escritorio (1280×800) y teléfono (390×844), con revisión de accesibilidad    |
+
+Requisitos previos:
+
+- `TEST_DATABASE_URL` en `.env.local`, apuntando a una rama de Neon dedicada a pruebas (nunca datos reales). La suite de persistencia y las pruebas de navegador fallan, no se saltan, si falta o si apunta a la misma base que `DATABASE_URL_NEW`.
+- Playwright instalado: `pnpm exec playwright install chromium`.
+- Detener `pnpm dev` antes de `pnpm test:e2e`: ambos comparten la carpeta `.next/`.
+
+Riesgo abierto: el repositorio ya tiene errores de `tsc` y de lint anteriores a esta funcionalidad. `specs/003-business-income-projections/tsc-baseline.txt` guarda la lista de errores de tipos (la primera línea es el conteo); `pnpm check` no los oculta ni los corrige, y los archivos nuevos no deben añadir ninguno.
+
+## Proyectar ingresos (`/simular-ingresos`)
+
+Define una meta mensual de ingresos y la divide en semana, día y hora según un calendario de trabajo; reparte la meta entre varios flujos (en partes iguales o por porcentaje) y compara escenarios guardados. Es un simulador independiente: no lee ni modifica gastos, ingresos ni fondos.
+
+1. Crea `.env.local` (la contraseña de acceso es la única "cuenta de usuario"; en local es `123`):
+
+```bash
+cat > .env.local <<'ENV'
+DATABASE_URL_NEW=postgres://<usuario>:<clave>@<host>/<base>?sslmode=require
+SESSION_SECRET=<cadena-aleatoria-larga>
+FRANK_PWD=123
+ENV
+```
+
+2. Instala y arranca:
+
+```bash
+pnpm install
+pnpm dev   # http://localhost:3000
+```
+
+3. Inicia sesión y crea la tabla (idempotente; la segunda llamada devuelve `"created":false`):
+
+```bash
+curl -c /tmp/sesion -H 'Content-Type: application/json' \
+  -d '{"password":"123"}' http://localhost:3000/api/auth/login
+curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-business-projections
+```
+
+4. Crea los dos escenarios de ejemplo:
+
+```bash
+curl -b /tmp/sesion -H 'Content-Type: application/json' \
+  -d '{"name":"Meta conservadora","targetAmount":10000000,
+       "calendar":{"weeksPerMonth":4,"daysPerWeek":5,"hoursPerDay":8},
+       "splitMode":"equal",
+       "streams":[{"name":"Consultoría","percentage":null,"calendar":null},
+                  {"name":"Tienda online","percentage":null,"calendar":null}]}' \
+  http://localhost:3000/api/business-projections | jq '.breakdown'
+
+curl -b /tmp/sesion -H 'Content-Type: application/json' \
+  -d '{"name":"Meta agresiva","targetAmount":20000000,
+       "calendar":{"weeksPerMonth":4,"daysPerWeek":5,"hoursPerDay":8},
+       "splitMode":"percentage",
+       "streams":[{"name":"Consultoría","percentage":70,"calendar":{"daysPerWeek":3,"hoursPerDay":4}},
+                  {"name":"Tienda online","percentage":30,"calendar":null}]}' \
+  http://localhost:3000/api/business-projections | jq '.breakdown.streams[0]'
+```
+
+Abre `/simular-ingresos` para ver la lista, editar y comparar. No hay semillas automáticas.
 
 ## Key Pages & Features
 

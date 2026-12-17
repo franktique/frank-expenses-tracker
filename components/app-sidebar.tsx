@@ -92,6 +92,12 @@ export function AppSidebar() {
         pathname === '/simular-tasas' || pathname.startsWith('/simular-tasas/')
       );
     }
+    if (path === '/simular-ingresos') {
+      return (
+        pathname === '/simular-ingresos' ||
+        pathname.startsWith('/simular-ingresos/')
+      );
+    }
     if (path === '/dashboard/overspend') {
       return (
         pathname === '/dashboard/overspend' ||
@@ -437,6 +443,18 @@ export function AppSidebar() {
               <Link href="/simular-tasas">
                 <Percent className="h-4 w-4" />
                 <span>Simular Tasas</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={isActive('/simular-ingresos')}
+              tooltip="Proyectar Ingresos"
+            >
+              <Link href="/simular-ingresos">
+                <TrendingUp className="h-4 w-4" />
+                <span>Proyectar Ingresos</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

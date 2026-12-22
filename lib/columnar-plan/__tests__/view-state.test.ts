@@ -33,6 +33,17 @@ describe('sanitizeViewState', () => {
     });
   });
 
+  it('conserva savingBalancesOpen en ambos estados', () => {
+    for (const savingBalancesOpen of [true, false]) {
+      expect(sanitizeViewState({ savingBalancesOpen }, [], months)).toEqual({
+        savingBalancesOpen,
+      });
+      expect(viewStateSchema.parse({ savingBalancesOpen })).toEqual({
+        savingBalancesOpen,
+      });
+    }
+  });
+
   it('conserva paymentView válido y lo descarta si no es split ni total', () => {
     expect(sanitizeViewState({ paymentView: 'total' }, [], months)).toEqual({
       paymentView: 'total',

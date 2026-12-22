@@ -39,6 +39,9 @@ export function mapRowRecord(r: DbRow): ColumnarRow {
     subgroupId: r.subgroup_id ?? null,
     displayOrder: Number(r.display_order),
     isHidden: Boolean(r.is_hidden),
+    ...(r.section === 'saving' && {
+      initialBalance: String(r.initial_balance),
+    }),
   };
 }
 
@@ -88,7 +91,7 @@ export async function loadPlanDetail(
     `,
     sql`
       SELECT id, section, name, category_id, subgroup_id, display_order,
-             is_hidden
+             is_hidden, initial_balance
       FROM columnar_plan_rows
       WHERE plan_id = ${planId}
       ORDER BY display_order, created_at

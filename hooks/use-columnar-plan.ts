@@ -26,6 +26,7 @@ import {
   reorderRows,
   type ActionResult,
   type CategoryOption,
+  type PatchRowBody,
   type ReorderItem,
 } from '@/lib/columnar-plan/api-client';
 import {
@@ -37,6 +38,7 @@ import {
   type PlanTotals,
 } from '@/lib/columnar-plan/calculations';
 import {
+  balanceToCents,
   centsToDecimalString,
   parseDecimalToCents,
 } from '@/lib/columnar-plan/money';
@@ -517,15 +519,26 @@ export function useColumnarPlan(planId: string) {
   );
   const deleteLastMonth = useCallback(() => removeMonth('last'), [removeMonth]);
 
+  // Al pasar de una casilla de saldo a otra, el segundo guardado puede empezar
+  // antes de que termine el primero; en serie, cada uno usa la revisión vigente.
+  const balanceQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueueBalance = useCallback(<T>(save: () => Promise<T>) => {
+    const next = balanceQueue.current.then(save);
+    balanceQueue.current = next.catch(() => undefined);
+    return next;
+  }, []);
+
   const setInitialBalance = useCallback(
     (cents: number) =>
-      structural((rev) =>
-        patchPlan(planId, {
-          baseRevision: rev,
-          initialBalance: centsToDecimalString(cents),
-        })
+      enqueueBalance(() =>
+        structural((rev) =>
+          patchPlan(planId, {
+            baseRevision: rev,
+            initialBalance: centsToDecimalString(cents),
+          })
+        )
       ),
-    [structural, planId]
+    [enqueueBalance, structural, planId]
   );
 
   /**
@@ -614,10 +627,7 @@ export function useColumnarPlan(planId: string) {
     [mutate, planId]
   );
   const patchRowAction = useCallback(
-    (
-      rowId: string,
-      body: { name?: string; isHidden?: boolean; subgroupId?: string | null }
-    ) =>
+    (rowId: string, body: Omit<PatchRowBody, 'baseRevision'>) =>
       mutate(
         (rev) => patchRowRequest(planId, rowId, { baseRevision: rev, ...body }),
         (res) => ({ type: 'ROW_PATCHED', row: res.row, revision: res.revision })
@@ -631,6 +641,13 @@ export function useColumnarPlan(planId: string) {
   const setRowHidden = useCallback(
     (rowId: string, isHidden: boolean) => patchRowAction(rowId, { isHidden }),
     [patchRowAction]
+  );
+  const setRowInitialBalance = useCallback(
+    (rowId: string, cents: number) =>
+      enqueueBalance(() =>
+        patchRowAction(rowId, { initialBalance: centsToDecimalString(cents) })
+      ),
+    [enqueueBalance, patchRowAction]
   );
   const assignSubgroup = useCallback(
     (rowId: string, subgroupId: string | null) =>
@@ -938,11 +955,7 @@ export function useColumnarPlan(planId: string) {
 
   monthKeysRef.current = monthKeys;
 
-  const initialBalanceCents = state.plan
-    ? (parseDecimalToCents(state.plan.initialBalance, {
-        allowNegative: true,
-      }) ?? 0)
-    : 0;
+  const initialBalanceCents = balanceToCents(state.plan?.initialBalance);
 
   const viewState = useMemo(
     () => sanitizeViewState(state.plan?.viewState, state.subgroups, monthKeys),
@@ -1039,6 +1052,12 @@ export function useColumnarPlan(planId: string) {
     [updateViewState]
   );
 
+  const setSavingBalancesOpen = useCallback(
+    (open: boolean) =>
+      updateViewState({ ...viewStateRef.current, savingBalancesOpen: open }),
+    [updateViewState]
+  );
+
   const comparison = useMemo(() => {
     if (!compareWithActual || !actuals) return null;
     const categoryRowIds = new Map<string, string>();
@@ -1087,6 +1106,7 @@ export function useColumnarPlan(planId: string) {
     comparison,
     paymentView,
     setPaymentView,
+    setSavingBalancesOpen,
     actualsLoading,
     actualsError,
     initialBalanceCents,
@@ -1127,6 +1147,7 @@ export function useColumnarPlan(planId: string) {
     addConceptRow,
     renameRow,
     setRowHidden,
+    setRowInitialBalance,
     assignSubgroup,
     removeRow,
     moveRow: moveRowAction,

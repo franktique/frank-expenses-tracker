@@ -43,6 +43,14 @@ export async function PATCH(request: Request, { params }: Ctx) {
         'name'
       );
     }
+    if (body.initialBalance !== undefined && section !== 'saving') {
+      return apiError(
+        400,
+        'VALIDATION',
+        'Solo las filas de Ahorros admiten saldo inicial',
+        'initialBalance'
+      );
+    }
     const subgroupProvided = body.subgroupId !== undefined;
     const subgroupId = body.subgroupId ?? null;
     if (subgroupProvided && subgroupId !== null) {
@@ -65,6 +73,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     const normalized =
       body.name !== undefined ? normalizeName(body.name) : null;
     const isHidden = body.isHidden ?? null;
+    const initialBalance = body.initialBalance ?? null;
 
     // Sentinel: cada campo ausente conserva su valor (COALESCE / CASE).
     const rows = (await sql`
@@ -76,12 +85,13 @@ export async function PATCH(request: Request, { params }: Ctx) {
         SET name = COALESCE(${name}::text, r.name),
             name_normalized = COALESCE(${normalized}::text, r.name_normalized),
             is_hidden = COALESCE(${isHidden}::boolean, r.is_hidden),
+            initial_balance = COALESCE(${initialBalance}::numeric, r.initial_balance),
             subgroup_id = CASE WHEN ${subgroupProvided}::boolean
                                THEN ${subgroupId}::uuid
                                ELSE r.subgroup_id END
         WHERE r.id = ${rowId}::uuid AND r.plan_id = ${id}::uuid
         RETURNING r.id, r.section, r.name, r.category_id, r.subgroup_id,
-                  r.display_order, r.is_hidden
+                  r.display_order, r.is_hidden, r.initial_balance
       ),
       bump AS (
         UPDATE columnar_plans p

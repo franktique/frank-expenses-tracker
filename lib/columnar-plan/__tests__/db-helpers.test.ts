@@ -8,7 +8,7 @@ jest.mock('@/lib/db', () => ({
   sql: (...args: unknown[]) => mockSql(...args),
 }));
 
-import { bumpRevision, loadPlanDetail } from '../db';
+import { bumpRevision, loadPlanDetail, mapRowRecord } from '../db';
 
 const PLAN_ID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
 
@@ -90,6 +90,40 @@ describe('loadPlanDetail', () => {
         { rowId: ROW, monthKey: 24324, paymentType: 'debit', amount: '10.00' },
         { rowId: ROW, monthKey: 24324, paymentType: 'credit', amount: '4.50' },
       ],
+    });
+  });
+});
+
+describe('mapRowRecord', () => {
+  const record = {
+    id: 'r1',
+    section: 'saving',
+    name: 'Fondo',
+    category_id: null,
+    subgroup_id: null,
+    display_order: 2,
+    is_hidden: false,
+    initial_balance: '1500.00',
+  };
+  const mapped = {
+    id: 'r1',
+    section: 'saving',
+    name: 'Fondo',
+    categoryId: null,
+    categoryDeleted: false,
+    subgroupId: null,
+    displayOrder: 2,
+    isHidden: false,
+  };
+
+  it('incluye el saldo inicial solo en filas de ahorro', () => {
+    expect(mapRowRecord(record)).toEqual({
+      ...mapped,
+      initialBalance: '1500.00',
+    });
+    expect(mapRowRecord({ ...record, section: 'income' })).toStrictEqual({
+      ...mapped,
+      section: 'income',
     });
   });
 });

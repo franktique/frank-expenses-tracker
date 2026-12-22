@@ -5,6 +5,7 @@ import type {
   PlanSection,
 } from '@/types/columnar-plan';
 import { cellKey, PAYMENT_TYPES } from './cell-key';
+import { balanceToCents } from './money';
 import { fromMonthKey } from './months';
 
 export interface PlanTotalsInput {
@@ -142,7 +143,13 @@ export function computePlanTotals(input: PlanTotalsInput): PlanTotals {
 
   // Netos y acumulados.
   let balance = BigInt(input.initialBalance);
+  // Lo ahorrado antes del plan arranca el acumulado sin pasar por el Neto.
   let savings = ZERO;
+  for (const row of rows) {
+    if (row.section === 'saving' && !row.isHidden) {
+      savings += BigInt(balanceToCents(row.initialBalance));
+    }
+  }
   let firstNegativeMonthKey: MonthKey | null = null;
   for (const mk of monthKeys) {
     const monthNet =

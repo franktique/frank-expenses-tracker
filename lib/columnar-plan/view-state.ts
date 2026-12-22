@@ -44,6 +44,9 @@ export function sanitizeViewState(
   if (viewState.paymentView === 'split' || viewState.paymentView === 'total') {
     out.paymentView = viewState.paymentView;
   }
+  if (viewState.savingBalancesOpen !== undefined) {
+    out.savingBalancesOpen = viewState.savingBalancesOpen;
+  }
   return out;
 }
 

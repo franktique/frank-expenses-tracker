@@ -10,6 +10,7 @@ const MIGRATIONS = [
   '@/app/api/migrate-columnar-plans/route',
   '@/app/api/migrate-columnar-payment-split/route',
   '@/app/api/migrate-columnar-saving-withdrawals/route',
+  '@/app/api/migrate-columnar-saving-balances/route',
 ];
 
 beforeAll(async () => {

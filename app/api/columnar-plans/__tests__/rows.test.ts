@@ -50,6 +50,7 @@ const rowRecord = (over: Record<string, unknown> = {}) => ({
   subgroup_id: null,
   display_order: 3,
   is_hidden: false,
+  initial_balance: '0.00',
   revision: 5,
   previous_revision: 4,
   ...over,
@@ -289,6 +290,62 @@ describe('PATCH /rows/[rowId]', () => {
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe('NAME_TAKEN');
   });
+
+  it('guarda el saldo inicial de una fila de ahorro', async () => {
+    route({
+      ...existing('saving'),
+      'UPDATE columnar_plan_rows': () => [
+        rowRecord({
+          section: 'saving',
+          name: 'Fondo',
+          initial_balance: '2500000.50',
+        }),
+      ],
+    });
+    const res = await PATCH(
+      req('PATCH', { baseRevision: 4, initialBalance: '2500000.50' }),
+      rowCtx
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      row: {
+        id: ROW_ID,
+        section: 'saving',
+        name: 'Fondo',
+        categoryId: null,
+        categoryDeleted: false,
+        subgroupId: null,
+        displayOrder: 3,
+        isHidden: false,
+        initialBalance: '2500000.50',
+      },
+      revision: 5,
+      conflict: false,
+    });
+    const call = written(/UPDATE columnar_plan_rows/)!;
+    expect((call[0] as TemplateStringsArray).join('?')).toContain(
+      'initial_balance = COALESCE(?::numeric, r.initial_balance)'
+    );
+    expect(call.slice(1)).toContain('2500000.50');
+  });
+
+  it.each(['income', 'expense'])(
+    '400 al poner saldo inicial en una fila de %s',
+    async (section) => {
+      route(existing(section));
+      const res = await PATCH(
+        req('PATCH', { baseRevision: 4, initialBalance: '100' }),
+        rowCtx
+      );
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: 'Solo las filas de Ahorros admiten saldo inicial',
+        code: 'VALIDATION',
+        field: 'initialBalance',
+      });
+      expect(written(/UPDATE columnar_plan_rows/)).toBeUndefined();
+    }
+  );
 
   it('oculta una fila (isHidden) sin tocar el subgrupo', async () => {
     route({

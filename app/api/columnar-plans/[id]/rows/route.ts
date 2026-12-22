@@ -81,7 +81,7 @@ export async function POST(request: Request, { params }: Ctx) {
                ), 0)
         FROM prev
         RETURNING id, section, name, category_id, subgroup_id, display_order,
-                  is_hidden
+                  is_hidden, initial_balance
       ),
       bump AS (
         UPDATE columnar_plans p

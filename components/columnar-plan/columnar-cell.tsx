@@ -42,6 +42,8 @@ export interface ColumnarCellProps {
   breakdown?: { debit: number; credit: number };
   /** Celda enfocable pero no editable (total de una fila de gasto). */
   readOnly?: boolean;
+  /** Acepta montos negativos (retiros de ahorro). */
+  allowNegative?: boolean;
   /** Columnas del `td` (ingresos y ahorros ocupan Débito y Crédito). */
   colSpan?: number;
   pending: boolean;
@@ -85,6 +87,7 @@ function ColumnarCellImpl({
   cents,
   breakdown,
   readOnly,
+  allowNegative,
   colSpan,
   pending,
   saveError,
@@ -124,7 +127,7 @@ function ColumnarCellImpl({
 
   /** Devuelve false si el texto no es válido (queda en edición con error). */
   const commit = (): boolean => {
-    const parsed = parsePastedAmount(text);
+    const parsed = parsePastedAmount(text, { allowNegative });
     let next: number;
     if ('empty' in parsed) {
       next = 0;
@@ -177,7 +180,11 @@ function ColumnarCellImpl({
         if (e.key === 'Enter' || e.key === 'F2') {
           e.preventDefault();
           start();
-        } else if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
+        } else if (
+          (/^[0-9]$/.test(e.key) || (allowNegative && e.key === '-')) &&
+          !e.ctrlKey &&
+          !e.metaKey
+        ) {
           e.preventDefault();
           start(e.key);
         }
@@ -199,7 +206,8 @@ function ColumnarCellImpl({
             autoFocus
             aria-label="Monto"
             aria-invalid={error ? true : undefined}
-            inputMode="decimal"
+            // El teclado numérico de iOS no tiene el signo menos.
+            inputMode={allowNegative ? 'text' : 'decimal'}
             value={text}
             onFocus={(e) => {
               const input = e.currentTarget;
@@ -254,7 +262,12 @@ function ColumnarCellImpl({
           {showFillHandle && onFillStart && (
             <FillHandle onPointerDown={onFillStart} />
           )}
-          <span className="block px-2 leading-9">
+          <span
+            className={cn(
+              'block px-2 leading-9',
+              cents < 0 && 'text-destructive'
+            )}
+          >
             {cents === 0 ? '' : formatCop(cents)}
           </span>
           {actual && (

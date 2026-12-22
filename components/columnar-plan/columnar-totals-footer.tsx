@@ -94,8 +94,7 @@ export function ColumnarTotalsFooter({
               }
               const mk = col.monthKey;
               const value = series[mk] ?? zero;
-              const checksNegative =
-                def.id === 'net' || def.id === 'cumulative';
+              const checksNegative = def.id !== 'availablePlusSaved';
               const negative = checksNegative && value < zero;
               const first =
                 def.id === 'cumulative' && totals.firstNegativeMonthKey === mk;

@@ -211,3 +211,32 @@ describe('Edición dentro de la grilla', () => {
     expect(screen.getAllByText('Neto del mes').length).toBeGreaterThan(0);
   });
 });
+
+describe('ColumnarCell con allowNegative (ahorros)', () => {
+  it('"-" abre la edición y Enter confirma el retiro', async () => {
+    const user = userEvent.setup();
+    const { onCommit, cell } = renderCell({ allowNegative: true });
+    cell().focus();
+    await user.keyboard('-500.000{Enter}');
+    expect(onCommit).toHaveBeenCalledWith(INCOME, START, 'debit', -50_000_000);
+  });
+
+  it('muestra el retiro en rojo y lo edita con su signo', async () => {
+    const user = userEvent.setup();
+    const { cell } = renderCell({ allowNegative: true, cents: -50_000_000 });
+    expect(cell()).toHaveTextContent(formatCop(-50_000_000));
+    expect(cell().querySelector('span')).toHaveClass('text-destructive');
+    await user.click(cell());
+    const input = within(cell()).getByLabelText('Monto');
+    expect(input).toHaveValue('-500000');
+    expect(input).toHaveAttribute('inputmode', 'text');
+  });
+
+  it('sin allowNegative, "-" no abre la edición', async () => {
+    const user = userEvent.setup();
+    const { cell } = renderCell();
+    cell().focus();
+    await user.keyboard('-');
+    expect(within(cell()).queryByLabelText('Monto')).toBeNull();
+  });
+});

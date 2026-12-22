@@ -157,6 +157,32 @@ describe('columnar cells with payment type', () => {
     ]);
   });
 
+  it('stores withdrawals on saving rows and skips negatives elsewhere', async () => {
+    const plan = await createPlan('withdrawal');
+    const category = await createCategory('withdrawal-cat');
+    const expense = await addExpenseRow(plan.id, category.id);
+    const change = (rowId: string, amount: string) => ({
+      rowId,
+      monthKey: plan.startMonthKey,
+      paymentType: 'debit' as const,
+      amount,
+    });
+
+    const result = await putCells(plan.id, [
+      change(plan.savingRowId, '-500000'),
+      change(plan.incomeRowId, '-1'),
+      change(expense.id, '-2'),
+    ]);
+    expect(result.applied).toBe(1);
+    expect(result.skipped).toBe(2);
+    expect(await getCells(plan.id)).toEqual([
+      change(plan.savingRowId, '-500000'),
+    ]);
+
+    await putCells(plan.id, [change(plan.savingRowId, '0')]);
+    expect(await getCells(plan.id)).toEqual([]);
+  });
+
   it('keeps one cell per payment type in the database', async () => {
     const plan = await createPlan('primary-key');
     const category = await createCategory('primary-key-cat');

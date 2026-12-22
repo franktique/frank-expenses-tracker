@@ -40,7 +40,7 @@ En "Comparar con real", `diff = simulado − presupuesto real` (`lib/columnar-pl
 ## Contrato de montos
 
 - Cliente: centavos enteros (`number`); agregados en `bigint`.
-- API: strings decimales que cumplen `^\d{1,12}(\.\d{1,2})?$`; máximo 999 999 999 999; sin negativos; `"0"` borra la celda; hasta 24 000 cambios por lote.
+- API: strings decimales que cumplen `^\d{1,12}(\.\d{1,2})?$`; máximo 999 999 999 999; negativos solo en Ahorros ([retiros](./feat-columnar-saving-withdrawals.md)); `"0"` borra la celda; hasta 24 000 cambios por lote.
 - Entrada del usuario: siempre por `parsePastedAmount` (pegado y edición de celda).
 - Salida: `Intl.NumberFormat('es-CO', COP)` sin decimales si el monto es entero.
 - Promedio y "Total anual/Total" de filas de saldo siguen R8: el promedio nunca alimenta otro total; las filas de saldo muestran el valor al cierre y no tienen promedio.

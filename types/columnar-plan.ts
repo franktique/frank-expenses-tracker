@@ -84,16 +84,17 @@ export interface ColumnarPlanDetail {
 
 // ---------- Zod schemas (bodies de contracts/api.md) ----------
 
-const amountRegex = /^\d{1,12}(\.\d{1,2})?$/;
 const signedAmountRegex = /^-?\d{1,12}(\.\d{1,2})?$/;
 
 // El regex deja pasar "999999999999.99"; el tope numérico lo rechaza aquí en
-// lugar de dejar que el CHECK de la BD devuelva un 500.
+// lugar de dejar que el CHECK de la BD devuelva un 500. El signo se acepta aquí
+// porque el body no trae la sección: PUT /cells descarta los negativos en filas
+// que no son de ahorro.
 export const cellAmountSchema = z
   .string()
-  .regex(amountRegex, 'Monto inválido')
+  .regex(signedAmountRegex, 'Monto inválido')
   .refine(
-    (v) => Number(v) <= COLUMNAR_LIMITS.MAX_AMOUNT,
+    (v) => Math.abs(Number(v)) <= COLUMNAR_LIMITS.MAX_AMOUNT,
     'Máximo 999.999.999.999'
   );
 export const initialBalanceSchema = z

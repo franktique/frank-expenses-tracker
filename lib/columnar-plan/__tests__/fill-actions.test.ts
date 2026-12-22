@@ -729,3 +729,34 @@ describe('relleno con tirador', () => {
     });
   });
 });
+
+describe('montos negativos (retiros de ahorro)', () => {
+  it('applyIncrease conserva el signo y es simétrico', () => {
+    expect(applyIncrease(-10 * PESO, 500, 1)).toBe(-11 * PESO);
+    expect(applyIncrease(-10 * PESO, 400, 1)).toBe(-10 * PESO);
+    expect(applyIncrease(-10 * PESO, -10000, 1)).toBe(0);
+    expect(applyIncrease(-999_999_999_999 * PESO, 100000, 1)).toBe(
+      -999_999_999_999 * PESO
+    );
+  });
+
+  it('fillRight copia el retiro con su signo', () => {
+    expect(
+      fillRight(
+        's',
+        100,
+        ['debit'],
+        [100, 101],
+        new Map([['s:100:debit', -500]])
+      )
+    ).toEqual([
+      {
+        rowId: 's',
+        monthKey: 101,
+        paymentType: 'debit',
+        before: 0,
+        after: -500,
+      },
+    ]);
+  });
+});

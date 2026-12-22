@@ -324,3 +324,35 @@ describe('computePlanTotals — débito y crédito', () => {
     expect(r.rowTotal['h:credit']).toBe(big(200));
   });
 });
+
+describe('computePlanTotals — retiro de ahorro', () => {
+  it('sube neto y saldo, baja el ahorro acumulado y no altera el total', () => {
+    const plan = (marchSaving: number) =>
+      computePlanTotals(
+        build(
+          JAN27,
+          2,
+          [row('g', 'expense'), row('s', 'saving')],
+          {
+            g: (mk) => (mk === JAN27 + 1 ? pesos(1_500_000) : 0),
+            s: (mk) => (mk === JAN27 ? pesos(2_000_000) : marchSaving),
+          },
+          pesos(3_000_000)
+        )
+      );
+    const before = plan(0);
+    const after = plan(pesos(-500_000));
+    const mk = JAN27 + 1;
+
+    expect(before.net[mk]).toBe(big(pesos(-1_500_000)));
+    expect(before.cumulativeBalance[mk]).toBe(big(pesos(-500_000)));
+    expect(before.cumulativeSavings[mk]).toBe(big(pesos(2_000_000)));
+    expect(before.availablePlusSaved[mk]).toBe(big(pesos(1_500_000)));
+
+    expect(after.net[mk]).toBe(big(pesos(-1_000_000)));
+    expect(after.cumulativeBalance[mk]).toBe(big(0));
+    expect(after.cumulativeSavings[mk]).toBe(big(pesos(1_500_000)));
+    expect(after.availablePlusSaved[mk]).toBe(big(pesos(1_500_000)));
+    expect(after.firstNegativeMonthKey).toBeNull();
+  });
+});

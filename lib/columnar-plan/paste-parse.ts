@@ -3,7 +3,7 @@ import {
   type ColumnarRow,
   type PaymentView,
 } from '@/types/columnar-plan';
-import { cellKey } from './cell-key';
+import { allowsNegative, cellKey } from './cell-key';
 import { resolveCell, type GridPosition } from './grid-positions';
 import type { CellChangeRecord } from './undo-stack';
 
@@ -26,14 +26,22 @@ function isThousandsGrouped(parts: string[]): boolean {
 /**
  * Parser único de montos escritos o pegados (R6). El punto es separador de
  * miles si todos sus grupos tienen 3 dígitos; la coma es decimal salvo que
- * aparezca más de una vez.
+ * aparezca más de una vez. Con `allowNegative` acepta `-500` y `(500)`.
  */
-export function parsePastedAmount(raw: string): ParsedAmount {
+export function parsePastedAmount(
+  raw: string,
+  opts: { allowNegative?: boolean } = {}
+): ParsedAmount {
   const s = raw.replace(/[$\s]/g, '');
   if (s === '') return { empty: true };
 
-  if (s.startsWith('-') || /^\(.*\)$/.test(s)) {
-    return { ok: false, reason: 'negative' };
+  const inParens = /^\(.*\)$/.test(s);
+  if (s.startsWith('-') || inParens) {
+    if (!opts.allowNegative) return { ok: false, reason: 'negative' };
+    const abs = parsePastedAmount(inParens ? s.slice(1, -1) : s.slice(1));
+    if ('empty' in abs) return invalid;
+    if (!abs.ok) return abs.reason === 'negative' ? invalid : abs;
+    return { ok: true, cents: abs.cents === 0 ? 0 : -abs.cents };
   }
   if (!/^[0-9.,]+$/.test(s)) return invalid;
 
@@ -153,9 +161,11 @@ export function planPaste(
   let lastRowIdx = r0;
   block.forEach((line, i) => {
     line.forEach((raw, j) => {
-      const parsed = parsePastedAmount(raw);
-      if ('empty' in parsed) return;
       const row = rows[r0 + i];
+      const parsed = parsePastedAmount(raw, {
+        allowNegative: !!row && allowsNegative(row),
+      });
+      if ('empty' in parsed) return;
       const position = positions[c0 + j];
       const target =
         row && position && resolveCell(row, position, opts.paymentView);

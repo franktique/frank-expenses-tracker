@@ -232,7 +232,7 @@ const slotsOf = (section: 'income' | 'expense'): readonly PaymentType[] =>
  * filas sin origen).
  */
 export function countCellsToZero(changes: readonly CellChangeRecord[]): number {
-  return changes.filter((c) => c.before > 0 && c.after === 0).length;
+  return changes.filter((c) => c.before !== 0 && c.after === 0).length;
 }
 
 const cellValue = (

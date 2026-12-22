@@ -208,3 +208,22 @@ describe('useColumnarPlan precarga', () => {
     expect(result.current.canUndo).toBe(false);
   });
 });
+
+it('conserva los retiros de ahorro al cargar el plan', async () => {
+  (api.fetchPlan as jest.Mock).mockResolvedValue({
+    ...detail,
+    cells: [
+      {
+        rowId: EXISTING,
+        monthKey: START,
+        paymentType: 'debit',
+        amount: '-500000.5',
+      },
+    ],
+  });
+  const { result } = renderHook(() => useColumnarPlan('p1'));
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  expect(Array.from(result.current.cells.entries())).toEqual([
+    [cellKey(EXISTING, START, 'debit'), -50000050],
+  ]);
+});

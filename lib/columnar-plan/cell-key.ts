@@ -38,3 +38,7 @@ export function parseCellKey(
 /** Solo las filas de gasto se dividen en Débito y Crédito. */
 export const isSplitRow = (row: Pick<ColumnarRow, 'section'>): boolean =>
   row.section === 'expense';
+
+/** Solo las filas de ahorro admiten montos negativos: representan retiros. */
+export const allowsNegative = (row: Pick<ColumnarRow, 'section'>): boolean =>
+  row.section === 'saving';

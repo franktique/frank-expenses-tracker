@@ -142,7 +142,7 @@ describe('PUT /cells', () => {
   });
 
   it.each([
-    '-1',
+    '--1',
     '1.234',
     'abc',
     '1,5',
@@ -339,5 +339,34 @@ describe('PUT /cells', () => {
       { params: Promise.resolve({ id: 'nope' }) }
     );
     expect(bad.status).toBe(404);
+  });
+});
+
+describe('PUT /cells con montos negativos', () => {
+  it('envía el monto con signo y la sentencia solo lo admite en ahorros', async () => {
+    ok({ valid_count: 1 });
+    const res = await put({
+      baseRevision: 41,
+      changes: [
+        { rowId: ROW_A, monthKey: 24324, amount: '-500000' },
+        { rowId: ROW_B, monthKey: 24324, amount: '-1' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      revision: 42,
+      conflict: false,
+      applied: 1,
+      skipped: 1,
+    });
+    const [strings, ...values] = mockSql.mock.calls[0];
+    expect(values).toContainEqual(['-500000', '-1']);
+    const text = (strings as TemplateStringsArray)
+      .join('?')
+      .replace(/\s+/g, ' ');
+    expect(text).toContain(
+      "AND (t.amount::numeric >= 0 OR pr.section = 'saving')"
+    );
+    expect(text).toContain('FROM valid WHERE amount <> 0');
   });
 });

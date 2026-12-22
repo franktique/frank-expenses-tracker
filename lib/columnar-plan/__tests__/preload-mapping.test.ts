@@ -647,3 +647,11 @@ describe('parsePreloadSource', () => {
     });
   });
 });
+
+it('countCellsToZero cuenta también los retiros que quedan en 0', () => {
+  expect(
+    countCellsToZero([
+      { rowId: 's', monthKey: 1, paymentType: 'debit', before: -5, after: 0 },
+    ])
+  ).toBe(1);
+});

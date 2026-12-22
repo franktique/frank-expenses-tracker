@@ -1,12 +1,16 @@
 import { render, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ColumnarGrid } from '@/components/columnar-plan/columnar-grid';
 import { ColumnarToolbar } from '@/components/columnar-plan/columnar-toolbar';
 import { cellKey } from '@/lib/columnar-plan/cell-key';
 import {
   EXPENSE,
+  GridHarness,
+  INCOME,
   MARCH,
   MONTHS,
   ROWS,
+  SAVING,
   START,
   scenarioCells,
   totalsFor,
@@ -87,5 +91,43 @@ describe('SC-007: primer mes negativo', () => {
     expect(q(container, '[data-negative="true"]')).toHaveLength(0);
     expect(q(container, '[data-first-negative="true"]')).toHaveLength(0);
     expect(queryByTestId('first-negative-indicator')).toBeNull();
+  });
+});
+
+describe('retiros de ahorro en la grilla', () => {
+  const type = async (rowId: string, monthKey: number, text: string) => {
+    const user = userEvent.setup();
+    const { container } = render(<GridHarness initial={scenarioCells()} />);
+    const cell = container.querySelector<HTMLElement>(
+      `[data-row="${rowId}"] [data-col-month="${monthKey}"]`
+    )!;
+    await user.click(cell);
+    await user.keyboard(`{Control>}a{/Control}${text}{Enter}`);
+    const footer = (id: string) =>
+      container.querySelector<HTMLElement>(
+        `[data-aggregate="${id}"][data-month="${monthKey}"]`
+      )!;
+    return { cell, footer };
+  };
+
+  it('un retiro mayor a lo ahorrado pinta en rojo el Ahorro acumulado', async () => {
+    const { footer } = await type(SAVING, START, '-500000');
+    expect(footer('cumulativeSavings')).toHaveTextContent(/^-\$\s500\.000$/);
+    expect(footer('cumulativeSavings')).toHaveAttribute(
+      'data-negative',
+      'true'
+    );
+    expect(footer('net')).toHaveTextContent(/^\$\s4\.500\.000$/);
+    expect(footer('availablePlusSaved')).toHaveTextContent(/^\$\s4\.000\.000$/);
+  });
+
+  it.each([
+    ['ingresos', INCOME],
+    ['gastos', EXPENSE],
+  ])('rechaza negativos en %s', async (_label, rowId) => {
+    const { cell } = await type(rowId, START, '-500000');
+    expect(
+      within(cell).getByText('No se permiten valores negativos')
+    ).toBeInTheDocument();
   });
 });

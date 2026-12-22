@@ -3,7 +3,7 @@ import { withKeys } from '../readers/common';
 import { line } from './factory';
 
 describe('paymentBreakdown', () => {
-  it('reparte el pago del mes entre compras, cuotas, intereses, cargos y abonos', () => {
+  it('separa lo de 1 cuota de las cuotas y obligaciones anteriores', () => {
     const lines = withKeys([
       line({ description: 'Panadería Aurora', amount: 50_000 }),
       line({
@@ -22,6 +22,14 @@ describe('paymentBreakdown', () => {
         balance: 1_680_000,
       }),
       line({
+        description: 'Televisor',
+        amount: 1_200_000,
+        installment: 1,
+        installments: 12,
+        principal: 100_000,
+        balance: 1_100_000,
+      }),
+      line({
         type: 'fee',
         fee: 'interest',
         description: 'Intereses corrientes',
@@ -31,9 +39,16 @@ describe('paymentBreakdown', () => {
       line({
         type: 'late',
         fee: 'overdue_balance',
-        description: 'Intereses de mora',
+        description: 'Saldo en mora del mes anterior',
         amount: 5_000,
         principal: 5_000,
+      }),
+      line({
+        type: 'late',
+        fee: 'late_interest',
+        description: 'Intereses de mora',
+        amount: 700,
+        principal: 700,
       }),
       line({
         type: 'fee',
@@ -56,33 +71,45 @@ describe('paymentBreakdown', () => {
       }),
     ]);
     expect(paymentBreakdown(lines)).toEqual({
-      purchases: 251_000,
-      deferred: {
-        items: [
-          {
-            key: lines[2].key,
-            description: 'Nevera',
-            installment: 3,
-            installments: 10,
-            due: 276_000,
-            balance: 1_680_000,
-          },
-        ],
-        total: 276_000,
+      singleInstallment: 251_000,
+      obligations: {
+        previous: 276_000,
+        current: 100_000,
+        overdue: 5_000,
+        total: 381_000,
       },
-      interest: 17_000,
-      charges: 9_900,
-      credits: 320_000,
+      deferredItems: [
+        {
+          key: lines[2].key,
+          description: 'Nevera',
+          installment: 3,
+          installments: 10,
+          due: 276_000,
+          balance: 1_680_000,
+        },
+        {
+          key: lines[3].key,
+          description: 'Televisor',
+          installment: 1,
+          installments: 12,
+          due: 100_000,
+          balance: 1_100_000,
+        },
+      ],
+      fees: 22_600,
+      credits: { received: 320_000, applied: -20_000 },
+      total: 634_600,
     });
   });
 
   it('un extracto sin movimientos queda en ceros', () => {
     expect(paymentBreakdown([])).toEqual({
-      purchases: 0,
-      deferred: { items: [], total: 0 },
-      interest: 0,
-      charges: 0,
-      credits: 0,
+      singleInstallment: 0,
+      obligations: { previous: 0, current: 0, overdue: 0, total: 0 },
+      deferredItems: [],
+      fees: 0,
+      credits: { received: 0, applied: 0 },
+      total: 0,
     });
   });
 
@@ -90,6 +117,6 @@ describe('paymentBreakdown', () => {
     const lines = withKeys([
       line({ description: 'Pagada antes', amount: 80_000, prepaid: true }),
     ]);
-    expect(paymentBreakdown(lines).purchases).toBe(0);
+    expect(paymentBreakdown(lines).singleInstallment).toBe(0);
   });
 });

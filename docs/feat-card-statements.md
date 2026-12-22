@@ -21,7 +21,10 @@ Subir otra vez el mismo extracto lo reemplaza y conserva lo ya marcado.
 pestañas.
 
 - **Detalle de pago**: lo que se debe pagar en ese extracto, con el saldo
-  total (impreso o calculado) frente al cupo de la tarjeta.
+  total (impreso o calculado) frente al cupo de la tarjeta. Separa las compras
+  a 1 cuota de las cuotas y obligaciones anteriores (diferidas en meses
+  anteriores, diferidas este mes y saldo vencido). Las filas suman el pago
+  mínimo, que es lo que cobra el mes; el pago total incluye la deuda futura.
 - **Gastos y presupuesto**: el extracto frente a los gastos del período
   anterior y al pago presupuestado.
 - **Auditoría**: los cobros que no cuadran, con el arreglo de cada uno y

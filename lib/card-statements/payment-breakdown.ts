@@ -15,61 +15,81 @@ export interface DeferredPurchase {
 }
 
 export interface PaymentBreakdown {
-  /** Compras de un solo pago y avances del periodo. */
-  purchases: number;
-  deferred: { items: DeferredPurchase[]; total: number };
-  /** Intereses de mora y corrientes cobrados como cargo. */
-  interest: number;
-  /** Seguros, manejo y otros cargos. */
-  charges: number;
-  /** Abonos y devoluciones, en positivo. */
-  credits: number;
+  /** Compras y avances a 1 cuota. */
+  singleInstallment: number;
+  /** Lo que ya estaba comprometido o se difirió a más de 1 cuota. */
+  obligations: {
+    /** Cuotas de la 2 en adelante. */
+    previous: number;
+    /** Primera cuota de lo que se acaba de diferir. */
+    current: number;
+    /** Saldo en mora que viene de extractos anteriores. */
+    overdue: number;
+    total: number;
+  };
+  /** Cada compra a cuotas detrás de `previous` y `current`. */
+  deferredItems: DeferredPurchase[];
+  /** Intereses cobrados aparte, seguros, manejo y otros cargos. */
+  fees: number;
+  credits: {
+    /** Abonos y devoluciones del periodo, en positivo. */
+    received: number;
+    /** Lo que el banco resta del pago del mes, en negativo o cero. */
+    applied: number;
+  };
+  /** Suma de todo lo anterior: debe dar el pago mínimo, no la deuda total. */
+  total: number;
 }
-
-const INTEREST_FEES = new Set(['interest', 'late_interest', 'overdue_balance']);
 
 /** De dónde sale cada peso del pago del mes, según las líneas del extracto. */
 export function paymentBreakdown(lines: StatementLine[]): PaymentBreakdown {
-  const result: PaymentBreakdown = {
-    purchases: 0,
-    deferred: { items: [], total: 0 },
-    interest: 0,
-    charges: 0,
-    credits: 0,
-  };
+  let singleInstallment = 0;
+  let previous = 0;
+  let current = 0;
+  let overdue = 0;
+  let fees = 0;
+  let received = 0;
+  let applied = 0;
+  const deferredItems: DeferredPurchase[] = [];
+
   for (const l of lines) {
+    const due = amountDue(l);
     if (l.type === 'payment' || l.type === 'refund') {
-      result.credits += Math.abs(l.amount);
+      received += Math.abs(l.amount);
+      applied += due;
+    } else if (l.fee === 'overdue_balance') {
+      overdue += due;
     } else if (l.type === 'fee' || l.type === 'late') {
-      const due = amountDue(l);
-      if (l.type === 'late' || (l.fee && INTEREST_FEES.has(l.fee))) {
-        result.interest += due;
-      } else {
-        result.charges += due;
-      }
+      fees += due;
     } else if ((l.installments ?? 1) > 1) {
-      const due = amountDue(l);
-      result.deferred.items.push({
+      const installment = l.installment ?? 1;
+      deferredItems.push({
         key: l.key,
         description: l.description,
-        installment: l.installment ?? 1,
+        installment,
         installments: l.installments ?? 1,
         due,
         balance: l.balance,
       });
-      result.deferred.total += due;
+      if (installment > 1) previous += due;
+      else current += due;
     } else {
-      result.purchases += amountDue(l);
+      singleInstallment += due;
     }
   }
+
+  const obligations = previous + current + overdue;
   return {
-    purchases: toCents(result.purchases),
-    deferred: {
-      items: result.deferred.items,
-      total: toCents(result.deferred.total),
+    singleInstallment: toCents(singleInstallment),
+    obligations: {
+      previous: toCents(previous),
+      current: toCents(current),
+      overdue: toCents(overdue),
+      total: toCents(obligations),
     },
-    interest: toCents(result.interest),
-    charges: toCents(result.charges),
-    credits: toCents(result.credits),
+    deferredItems,
+    fees: toCents(fees),
+    credits: { received: toCents(received), applied: toCents(applied) },
+    total: toCents(singleInstallment + obligations + fees + applied),
   };
 }

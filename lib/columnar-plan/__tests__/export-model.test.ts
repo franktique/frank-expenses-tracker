@@ -328,6 +328,36 @@ describe('buildExportModel', () => {
     ]);
   });
 
+  it('agrega una fila por cada saldo inicial de ahorro visible distinto de 0', () => {
+    const rows = [
+      ...ROWS.map((r) =>
+        r.id === SAVE ? { ...r, initialBalance: '750.00' } : r
+      ),
+      row({ id: 's2', section: 'saving', name: 'Viaje', initialBalance: '0' }),
+      row({
+        id: 's3',
+        section: 'saving',
+        name: 'Oculto',
+        initialBalance: '10',
+        isHidden: true,
+      }),
+    ];
+    const out = build({ rows }).rows;
+    expect(out.filter((r) => r.kind === 'initial')).toEqual([
+      {
+        kind: 'initial',
+        label: 'Saldo inicial (antes de dic 2027)',
+        values: [N, N, B(INITIAL), ...Array(18).fill(N)],
+      },
+      {
+        kind: 'initial',
+        label: 'Saldo inicial de Fondo (antes de dic 2027)',
+        values: [N, N, B(750_00), ...Array(18).fill(N)],
+      },
+    ]);
+    expect(find(out, 'Ahorro acumulado').values[2]).toBe(B(S + 750_00));
+  });
+
   it('ignora el colapso: todo expandido, subgrupos incluidos', () => {
     const m = buildExportModel({
       planName: 'Plan',

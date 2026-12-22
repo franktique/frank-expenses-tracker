@@ -171,6 +171,7 @@ export interface PatchRowBody {
   baseRevision: number;
   name?: string;
   isHidden?: boolean;
+  initialBalance?: string;
   subgroupId?: string | null;
 }
 

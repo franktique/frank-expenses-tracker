@@ -20,6 +20,6 @@ El Ahorro acumulado se pinta en rojo (`data-negative`) cuando se retira más de 
 
 `POST /api/migrate-columnar-saving-withdrawals`; ver `scripts/columnar-saving-withdrawals-migration-README.md`.
 
-## Limitación
+## Ahorros anteriores al plan
 
-El Ahorro acumulado empieza en 0. Los ahorros anteriores al plan se registran sumándolos al Saldo inicial y apartándolos en el primer mes.
+Se registran como saldo inicial de cada fila; ver [feat-columnar-saving-balances.md](./feat-columnar-saving-balances.md).

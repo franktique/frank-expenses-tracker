@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   AlertTriangle,
   CalendarPlus,
@@ -12,8 +12,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { BalanceInput } from './balance-input';
 import { KeyboardShortcutsHelp } from './keyboard-shortcuts-help';
 import {
   AlertDialog,
@@ -25,10 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { centsToDecimalString } from '@/lib/columnar-plan/money';
 import { formatMonthLabel } from '@/lib/columnar-plan/months';
-import { parsePastedAmount } from '@/lib/columnar-plan/paste-parse';
-import { CELL_ERROR_MESSAGES } from './columnar-cell';
 import {
   COLUMNAR_LIMITS,
   type MonthKey,
@@ -80,27 +77,6 @@ export interface ColumnarToolbarProps {
   busy?: boolean;
 }
 
-function toBalanceText(cents: number): string {
-  return centsToDecimalString(cents).replace('.', ',');
-}
-
-/** Como el pegado, pero el saldo inicial admite signo negativo. */
-function parseBalance(text: string): { cents: number } | { error: string } {
-  const trimmed = text.trim();
-  const negative = trimmed.startsWith('-');
-  const parsed = parsePastedAmount(negative ? trimmed.slice(1) : trimmed);
-  if ('empty' in parsed) return { cents: 0 };
-  if (!parsed.ok) {
-    return {
-      error:
-        parsed.reason === 'negative'
-          ? CELL_ERROR_MESSAGES.invalid
-          : CELL_ERROR_MESSAGES[parsed.reason],
-    };
-  }
-  return { cents: negative ? -parsed.cents : parsed.cents };
-}
-
 export function ColumnarToolbar({
   name,
   initialBalanceCents,
@@ -130,32 +106,9 @@ export function ColumnarToolbar({
   compareLoading = false,
   compareError,
 }: ColumnarToolbarProps) {
-  const [balanceText, setBalanceText] = useState(
-    toBalanceText(initialBalanceCents)
-  );
-  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<'first' | 'last' | null>(
     null
   );
-
-  useEffect(() => {
-    setBalanceText(toBalanceText(initialBalanceCents));
-    setBalanceError(null);
-  }, [initialBalanceCents]);
-
-  const commitBalance = () => {
-    const result = parseBalance(balanceText);
-    if ('error' in result) {
-      setBalanceError(result.error);
-      return;
-    }
-    setBalanceError(null);
-    if (result.cents !== initialBalanceCents) {
-      onSetInitialBalance(result.cents);
-    } else {
-      setBalanceText(toBalanceText(result.cents));
-    }
-  };
 
   const atLimit = monthCount >= COLUMNAR_LIMITS.MAX_MONTHS;
   const yearBlocked = monthCount + 12 > COLUMNAR_LIMITS.MAX_MONTHS;
@@ -166,35 +119,12 @@ export function ColumnarToolbar({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-xl font-semibold">{name}</h1>
-        <label className="flex items-center gap-2 text-sm">
-          <span>
-            Saldo inicial (antes de {formatMonthLabel(startMonthKey)})
-          </span>
-          <Input
-            aria-label="Saldo inicial"
-            inputMode="decimal"
-            className="h-8 w-40 text-right tabular-nums"
-            value={balanceText}
-            aria-invalid={balanceError ? true : undefined}
-            onChange={(e) => {
-              setBalanceText(e.target.value);
-              setBalanceError(null);
-            }}
-            onBlur={commitBalance}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-              if (e.key === 'Escape') {
-                setBalanceText(toBalanceText(initialBalanceCents));
-                setBalanceError(null);
-              }
-            }}
-          />
-        </label>
-        {balanceError && (
-          <span role="alert" className="text-xs text-destructive">
-            {balanceError}
-          </span>
-        )}
+        <BalanceInput
+          label={`Saldo inicial (antes de ${formatMonthLabel(startMonthKey)})`}
+          ariaLabel="Saldo inicial"
+          cents={initialBalanceCents}
+          onCommit={onSetInitialBalance}
+        />
         {firstNegativeMonthKey !== null && (
           <button
             type="button"

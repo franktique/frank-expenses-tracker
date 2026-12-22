@@ -17,6 +17,11 @@ export function parseDecimalToCents(
   return m[1] && cents !== 0 ? -cents : cents;
 }
 
+/** Saldo guardado (con signo) → centavos; ausente = 0. */
+export function balanceToCents(balance: string | undefined): number {
+  return parseDecimalToCents(balance ?? '0', { allowNegative: true }) ?? 0;
+}
+
 export function centsToDecimalString(cents: number): string {
   const sign = cents < 0 ? '-' : '';
   const abs = Math.abs(cents);

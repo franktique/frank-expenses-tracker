@@ -356,3 +356,39 @@ describe('computePlanTotals — retiro de ahorro', () => {
     expect(after.firstNegativeMonthKey).toBeNull();
   });
 });
+
+describe('computePlanTotals — saldo inicial de ahorros', () => {
+  it('suma al ahorro acumulado desde el primer mes sin tocar neto ni saldo', () => {
+    const plan = (rows: ColumnarRow[]) =>
+      computePlanTotals(
+        build(
+          JAN27,
+          2,
+          [row('i', 'income'), ...rows],
+          { i: pesos(1_000_000), s: pesos(200_000) },
+          pesos(500_000)
+        )
+      );
+    const before = plan([row('s', 'saving'), row('s2', 'saving')]);
+    const after = plan([
+      row('s', 'saving', { initialBalance: '3000000.50' }),
+      row('s2', 'saving', { initialBalance: '1000000.00' }),
+      row('h', 'saving', { initialBalance: '9000000.00', isHidden: true }),
+    ]);
+    const feb = JAN27 + 1;
+
+    expect(after.cumulativeSavings).toEqual({
+      [JAN27]: big(pesos(4_200_000) + 50),
+      [feb]: big(pesos(4_400_000) + 50),
+    });
+    expect(after.availablePlusSaved).toEqual({
+      [JAN27]: big(pesos(5_500_000) + 50),
+      [feb]: big(pesos(6_500_000) + 50),
+    });
+    expect(after.rowTotal.cumulativeSavings).toBe(big(pesos(4_400_000) + 50));
+    expect(after.net).toEqual(before.net);
+    expect(after.cumulativeBalance).toEqual(before.cumulativeBalance);
+    expect(after.bySection).toEqual(before.bySection);
+    expect(after.rowTotal.s).toBe(before.rowTotal.s);
+  });
+});

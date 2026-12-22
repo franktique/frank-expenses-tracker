@@ -17,6 +17,7 @@ import { DuplicateMonthDialog } from '@/components/columnar-plan/duplicate-month
 import { ManageRowsDialog } from '@/components/columnar-plan/manage-rows-dialog';
 import { IncreaseDialog } from '@/components/columnar-plan/increase-dialog';
 import { PreloadDialog } from '@/components/columnar-plan/preload-dialog';
+import { SavingBalancesPanel } from '@/components/columnar-plan/saving-balances-panel';
 import type { MonthKey } from '@/types/columnar-plan';
 import { useColumnarPlan } from '@/hooks/use-columnar-plan';
 import {
@@ -171,6 +172,13 @@ export default function SimularColumnarPlanPage() {
           setManageOpen(true);
           void columnar.loadCategories();
         }}
+      />
+      <SavingBalancesPanel
+        rows={columnar.rows}
+        startMonthKey={plan.startMonthKey}
+        open={columnar.viewState.savingBalancesOpen === true}
+        onOpenChange={columnar.setSavingBalancesOpen}
+        onSetBalance={columnar.setRowInitialBalance}
       />
       {columnar.saveError && (
         <Alert variant="destructive">

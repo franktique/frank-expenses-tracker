@@ -89,10 +89,11 @@ export async function POST(request: Request, { params }: Ctx) {
       new_rows AS (
         INSERT INTO columnar_plan_rows (
           id, plan_id, section, name, name_normalized, category_id,
-          subgroup_id, display_order, is_hidden
+          subgroup_id, display_order, is_hidden, initial_balance
         )
         SELECT m.new_id, np.id, r.section, r.name, r.name_normalized,
-               r.category_id, sm.new_id, r.display_order, r.is_hidden
+               r.category_id, sm.new_id, r.display_order, r.is_hidden,
+               r.initial_balance
         FROM row_map m
         JOIN columnar_plan_rows r ON r.id = m.old_id
         CROSS JOIN new_plan np

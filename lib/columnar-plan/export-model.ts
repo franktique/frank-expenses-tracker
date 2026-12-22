@@ -6,6 +6,7 @@ import type {
 } from '@/types/columnar-plan';
 import { computePlanTotals, type PlanTotals } from './calculations';
 import { cellKey, isSplitRow, type CellSlot } from './cell-key';
+import { balanceToCents } from './money';
 import { formatMonthLabel, fromMonthKey } from './months';
 import { displayRows } from './row-order';
 
@@ -176,17 +177,25 @@ export function buildExportModel(input: ExportModelInput): ColumnarExportModel {
   const out: ExportRow[] = [];
 
   // Saldo inicial: solo el valor en el Total del primer mes; el resto vacío.
-  out.push({
-    kind: 'initial',
-    label: `Saldo inicial (antes de ${formatMonthLabel(monthKeys[0])})`,
-    values: columns.map((col) =>
-      col.kind === 'month' &&
-      col.monthKey === monthKeys[0] &&
-      col.slot === 'total'
-        ? BigInt(input.initialBalanceCents)
-        : null
-    ),
-  });
+  const pushInitial = (label: string, cents: number) =>
+    out.push({
+      kind: 'initial',
+      label: `${label} (antes de ${formatMonthLabel(monthKeys[0])})`,
+      values: columns.map((col) =>
+        col.kind === 'month' &&
+        col.monthKey === monthKeys[0] &&
+        col.slot === 'total'
+          ? BigInt(cents)
+          : null
+      ),
+    });
+  pushInitial('Saldo inicial', input.initialBalanceCents);
+  for (const row of displayRows(rows, subgroups, 'saving')) {
+    const cents = balanceToCents(row.initialBalance);
+    if (!row.isHidden && cents !== 0) {
+      pushInitial(`Saldo inicial de ${row.name}`, cents);
+    }
+  }
 
   for (const { id, label } of SECTIONS) {
     out.push(

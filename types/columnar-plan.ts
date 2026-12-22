@@ -42,6 +42,8 @@ export interface ColumnarViewState {
   collapsedYears?: number[];
   compareWithActual?: boolean;
   paymentView?: PaymentView;
+  /** Panel de saldos iniciales de ahorro desplegado; por defecto, plegado. */
+  savingBalancesOpen?: boolean;
 }
 
 export interface ColumnarPlan extends ColumnarPlanSummary {
@@ -66,6 +68,8 @@ export interface ColumnarRow {
   subgroupId: string | null;
   displayOrder: number;
   isHidden: boolean;
+  /** Ahorrado antes del primer mes del plan; solo en filas de ahorro. */
+  initialBalance?: string;
 }
 
 export interface ColumnarCell {
@@ -144,6 +148,7 @@ export const viewStateSchema = z.object({
   collapsedYears: z.array(z.number().int()).optional(),
   compareWithActual: z.boolean().optional(),
   paymentView: z.enum(['split', 'total']).optional(),
+  savingBalancesOpen: z.boolean().optional(),
 });
 
 export const patchPlanSchema = z.union([
@@ -200,6 +205,7 @@ export const patchRowSchema = z.object({
   baseRevision: revisionSchema,
   name: itemNameSchema.optional(),
   isHidden: z.boolean().optional(),
+  initialBalance: initialBalanceSchema.optional(),
   subgroupId: uuid.nullable().optional(),
 });
 

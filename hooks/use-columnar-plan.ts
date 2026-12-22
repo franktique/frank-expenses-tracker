@@ -128,7 +128,7 @@ const initialState: State = {
 function toCellMap(cells: ColumnarCell[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const c of cells) {
-    const cents = parseDecimalToCents(c.amount);
+    const cents = parseDecimalToCents(c.amount, { allowNegative: true });
     if (cents) map.set(cellKey(c.rowId, c.monthKey, c.paymentType), cents);
   }
   return map;
@@ -819,7 +819,8 @@ export function useColumnarPlan(planId: string) {
       );
       // Agregar el mes es estructural: deshacer solo lo deja en 0 (FR-021).
       const changes = added.flatMap((c) => {
-        const after = parseDecimalToCents(c.amount) ?? 0;
+        const after =
+          parseDecimalToCents(c.amount, { allowNegative: true }) ?? 0;
         return after === 0
           ? []
           : [

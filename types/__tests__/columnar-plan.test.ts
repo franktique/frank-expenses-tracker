@@ -94,3 +94,25 @@ describe('preloadSourceQuerySchema.type', () => {
     ).toBe(false);
   });
 });
+
+describe('cellChangeSchema amount sign and limits', () => {
+  const parse = (amount: string) =>
+    cellChangeSchema.safeParse({ rowId: ROW_ID, monthKey: 1, amount });
+
+  it.each(['-500', '-0.5', '-999999999999', '999999999999'])(
+    'accepts %s',
+    (amount) => {
+      expect(parse(amount)).toEqual({
+        success: true,
+        data: { rowId: ROW_ID, monthKey: 1, paymentType: 'debit', amount },
+      });
+    }
+  );
+
+  it.each(['-999999999999.99', '999999999999.99', '--5', '-', '-1.234'])(
+    'rejects %s',
+    (amount) => {
+      expect(parse(amount).success).toBe(false);
+    }
+  );
+});

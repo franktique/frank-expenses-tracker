@@ -344,3 +344,59 @@ describe('planPaste', () => {
     });
   });
 });
+
+describe('montos negativos (retiros de ahorro)', () => {
+  it.each([
+    ['-500', -50000],
+    ['- $ 1.250.000,50', -125000050],
+    ['$ -500', -50000],
+    ['(500)', -50000],
+    ['-0', 0],
+    ['500', 50000],
+  ])('con allowNegative, %s es válido', (input, cents) => {
+    expect(parsePastedAmount(input, { allowNegative: true })).toEqual(
+      ok(cents)
+    );
+  });
+
+  it.each([
+    ['-', 'invalid'],
+    ['()', 'invalid'],
+    ['--5', 'invalid'],
+    ['-(5)', 'invalid'],
+    ['-1,234', 'decimals'],
+    ['-1.000.000.000.000', 'max'],
+  ])('con allowNegative, %s es inválido (%s)', (input, reason) => {
+    expect(parsePastedAmount(input, { allowNegative: true })).toEqual(
+      bad(reason)
+    );
+  });
+
+  it('planPaste los aplica en ahorros y los omite en ingresos y gastos', () => {
+    const r = planPaste(
+      [['-100'], ['-200'], ['-300']],
+      { rowId: 'i', monthKey: 100, slot: 'debit' },
+      [
+        { id: 'i', section: 'income' },
+        { id: 'e', section: 'expense' },
+        { id: 's', section: 'saving' },
+      ],
+      buildPositions([100], 'split'),
+      { cells: new Map(), paymentView: 'split' }
+    );
+    expect(r).toEqual({
+      pasted: 1,
+      skipped: 2,
+      skippedHiddenOrCollapsed: false,
+      changes: [
+        {
+          rowId: 's',
+          monthKey: 100,
+          paymentType: 'debit',
+          before: 0,
+          after: -30000,
+        },
+      ],
+    });
+  });
+});

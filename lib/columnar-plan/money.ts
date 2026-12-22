@@ -14,7 +14,7 @@ export function parseDecimalToCents(
   if (m[1] && !opts.allowNegative) return null;
   const cents = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0') || 0);
   if (cents > MAX_CENTS) return null;
-  return m[1] ? -cents : cents;
+  return m[1] && cents !== 0 ? -cents : cents;
 }
 
 export function centsToDecimalString(cents: number): string {

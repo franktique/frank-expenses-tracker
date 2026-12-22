@@ -94,7 +94,7 @@ export function copyToMonths(
 
 /**
  * `cents × ((10000 + bp) / 10000)^k`, en bigint, redondeado al peso entero
- * con la mitad hacia arriba (R8). Devuelve centavos.
+ * con la mitad alejándose de cero. Devuelve centavos con el signo original.
  */
 export function applyIncrease(
   cents: number,
@@ -102,6 +102,7 @@ export function applyIncrease(
   k: number
 ): number {
   if (cents === 0) return 0;
+  if (cents < 0) return 0 - applyIncrease(-cents, basisPoints, k);
   const num = BigInt(cents) * bigPow(BP_BASE + BigInt(basisPoints), k);
   const den = bigPow(BP_BASE, k) * CENTS_PER_PESO;
   // floor((2·num + den) / (2·den)) = mitad hacia arriba (num ≥ 0).

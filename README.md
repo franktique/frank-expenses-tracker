@@ -296,6 +296,7 @@ curl -X POST http://localhost:3000/api/migrate-fondos     # example feature migr
 curl -X POST http://localhost:3000/api/migrate-credit-card-limit  # `credit_limit` column on credit cards
 curl -X POST http://localhost:3000/api/migrate-card-statements    # statements, decisions and audit fixes tables
 curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-columnar-payment-split  # `payment_type` (debit/credit) on columnar plan cells
+curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-columnar-saving-withdrawals  # negative saving cells (withdrawals)
 ```
 
 ## Contributing

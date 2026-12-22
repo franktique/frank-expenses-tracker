@@ -13,6 +13,7 @@ import type {
   PaymentView,
 } from '@/types/columnar-plan';
 import {
+  allowsNegative,
   cellKey,
   domCellId,
   isSplitRow,
@@ -141,6 +142,7 @@ function ColumnarRowImpl({
         }
         breakdown={expense ? { debit, credit } : undefined}
         readOnly={opts.readOnly}
+        allowNegative={allowsNegative(row)}
         colSpan={opts.colSpan}
         pending={pending}
         saveError={

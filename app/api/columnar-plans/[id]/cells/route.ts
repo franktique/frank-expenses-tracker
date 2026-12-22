@@ -44,7 +44,8 @@ export async function PUT(request: Request, { params }: Ctx) {
     });
 
     // Una sola sentencia con CTEs → atómica (R2). Las filas nuevas se insertan
-    // antes de las celdas; lo ajeno al plan o fuera de rango se descarta.
+    // antes de las celdas; lo ajeno al plan, lo que está fuera de rango y los
+    // negativos en filas que no son de ahorro se descartan.
     const rows = await sql`
       WITH prev AS (
         SELECT revision, start_month_key, month_count
@@ -99,10 +100,11 @@ export async function PUT(request: Request, { params }: Ctx) {
         WHERE t.month_key BETWEEN prev.start_month_key
           AND prev.start_month_key + prev.month_count - 1
           AND (t.payment_type = 'debit' OR pr.section = 'expense')
+          AND (t.amount::numeric >= 0 OR pr.section = 'saving')
       ),
       upserted AS (
         INSERT INTO columnar_plan_cells (row_id, month_key, payment_type, amount)
-        SELECT row_id, month_key, payment_type, amount FROM valid WHERE amount > 0
+        SELECT row_id, month_key, payment_type, amount FROM valid WHERE amount <> 0
         ON CONFLICT (row_id, month_key, payment_type)
         DO UPDATE SET amount = EXCLUDED.amount
         RETURNING row_id

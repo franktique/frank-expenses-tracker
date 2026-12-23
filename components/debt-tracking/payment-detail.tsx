@@ -2,6 +2,7 @@ import { dueLabel } from '@/components/card-statements/due-label';
 import { UpcomingInstallments } from '@/components/card-statements/upcoming-installments';
 import { formatPesos, shortDate } from '@/lib/card-statements/format';
 import { paymentBreakdown } from '@/lib/card-statements/payment-breakdown';
+import { SUM_TOLERANCE } from '@/lib/card-statements/readers/common';
 import { cn } from '@/lib/utils';
 import type { ReconciledLine, StoredStatement } from '@/types/card-statements';
 
@@ -18,14 +19,22 @@ function Row({
   value,
   note,
   strong,
+  nested,
 }: {
   label: string;
   value: string;
   note?: string;
   strong?: boolean;
+  /** Parte de la fila de arriba. */
+  nested?: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5">
+    <div
+      className={cn(
+        'flex items-baseline justify-between gap-4 py-1.5',
+        nested && 'pl-4'
+      )}
+    >
       <dt className="text-sm text-muted-foreground">
         {label}
         {note && <span className="ml-2 text-xs">{note}</span>}
@@ -46,6 +55,8 @@ function Row({
 export function PaymentDetail({ statement, lines, today }: PaymentDetailProps) {
   const due = dueLabel(statement.dueDate, today);
   const breakdown = paymentBreakdown(statement.lines);
+  const { obligations, credits } = breakdown;
+  const difference = statement.minimumPayment - breakdown.total;
   return (
     <div className="space-y-5" data-testid="payment-detail">
       <dl className="divide-y divide-foreground/10 rounded-lg border border-foreground/10 px-4">
@@ -92,32 +103,65 @@ export function PaymentDetail({ statement, lines, today }: PaymentDetailProps) {
         </h3>
         <dl className="divide-y divide-foreground/10 rounded-lg border border-foreground/10 px-4">
           <Row
-            label="Compras del periodo"
-            value={formatPesos(breakdown.purchases)}
+            label="Compras a 1 cuota"
+            value={formatPesos(breakdown.singleInstallment)}
+            strong
           />
           <Row
-            label="Cuotas diferidas"
-            value={formatPesos(breakdown.deferred.total)}
+            label="Cuotas y obligaciones anteriores"
+            value={formatPesos(obligations.total)}
+            strong
           />
-          <Row label="Intereses" value={formatPesos(breakdown.interest)} />
           <Row
-            label="Seguros y cargos"
-            value={formatPesos(breakdown.charges)}
+            label="Diferidas en meses anteriores"
+            value={formatPesos(obligations.previous)}
+            nested
+          />
+          <Row
+            label="Diferidas este mes (cuota 1)"
+            value={formatPesos(obligations.current)}
+            nested
+          />
+          <Row
+            label="Saldo vencido"
+            value={formatPesos(obligations.overdue)}
+            nested
+          />
+          <Row
+            label="Intereses, seguros y cargos"
+            value={formatPesos(breakdown.fees)}
           />
           <Row
             label="Abonos y devoluciones"
-            value={formatPesos(breakdown.credits)}
+            value={formatPesos(credits.applied)}
+            note={
+              credits.received > 0
+                ? `recibidos en el periodo: ${formatPesos(credits.received)}`
+                : undefined
+            }
+          />
+          {Math.abs(difference) > SUM_TOLERANCE && (
+            <Row
+              label="Diferencia con el banco"
+              value={formatPesos(difference)}
+            />
+          )}
+          <Row
+            label="Total a pagar este mes"
+            value={formatPesos(statement.minimumPayment)}
+            note="es el pago mínimo del banco"
+            strong
           />
         </dl>
       </section>
 
-      {breakdown.deferred.items.length > 0 && (
+      {breakdown.deferredItems.length > 0 && (
         <section aria-labelledby="deferred-purchases" className="space-y-2">
           <h3 id="deferred-purchases" className="text-sm font-semibold">
             Cuotas diferidas
           </h3>
           <ul className="divide-y divide-foreground/10 rounded-lg border border-foreground/10">
-            {breakdown.deferred.items.map((item) => (
+            {breakdown.deferredItems.map((item) => (
               <li
                 key={item.key}
                 className="@md:grid-cols-4 grid grid-cols-2 gap-x-4 gap-y-1 px-4 py-3 text-sm"

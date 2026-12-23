@@ -61,8 +61,7 @@ const reconciled = reconcile({
 const view = (s = printed, today = '2026-12-01') =>
   render(<PaymentDetail statement={s} lines={reconciled} today={today} />);
 
-const rowOf = (label: string) =>
-  screen.getByText(label, { exact: false }).closest('div')!;
+const rowOf = (label: string) => screen.getByText(label).closest('div')!;
 
 describe('PaymentDetail', () => {
   it('muestra corte, periodo, fecha límite y los pagos', () => {
@@ -94,26 +93,57 @@ describe('PaymentDetail', () => {
     expect(rowOf('Fecha límite')).toHaveTextContent('Pago inmediato');
   });
 
-  it('desglosa el pago del mes', () => {
+  const breakdownRows = () =>
+    Array.from(
+      screen
+        .getByRole('region', { name: 'De dónde sale el pago' })
+        .querySelectorAll('dl > div')
+    ).map((row) => [
+      row.querySelector('dt')!.textContent,
+      row.querySelector('dd')!.textContent,
+    ]);
+
+  it('separa lo de 1 cuota de las obligaciones y suma el pago mínimo', () => {
+    const all = [
+      ...lines,
+      line({
+        description: 'Televisor',
+        amount: 1_200_000,
+        installment: 1,
+        installments: 12,
+        principal: 100_000,
+        balance: 1_100_000,
+      }),
+      line({
+        type: 'late',
+        fee: 'overdue_balance',
+        description: 'Saldo en mora del mes anterior',
+        amount: 5_000,
+        principal: 5_000,
+      }),
+    ];
+    view(statement(all, { totalPayment: 3_200_000, minimumPayment: 452_900 }));
+    expect(breakdownRows()).toEqual([
+      ['Compras a 1 cuota', formatPesos(50_000)],
+      ['Cuotas y obligaciones anteriores', formatPesos(381_000)],
+      ['Diferidas en meses anteriores', formatPesos(276_000)],
+      ['Diferidas este mes (cuota 1)', formatPesos(100_000)],
+      ['Saldo vencido', formatPesos(5_000)],
+      ['Intereses, seguros y cargos', formatPesos(21_900)],
+      [
+        `Abonos y devolucionesrecibidos en el periodo: ${formatPesos(300_000)}`,
+        formatPesos(0),
+      ],
+      [
+        'Total a pagar este meses el pago mínimo del banco',
+        formatPesos(452_900),
+      ],
+    ]);
+  });
+
+  it('muestra la diferencia cuando las filas no suman lo que cobra el banco', () => {
     view();
-    const breakdown = within(
-      screen.getByRole('region', { name: 'De dónde sale el pago' })
-    );
-    expect(
-      breakdown.getByText('Compras del periodo').closest('div')
-    ).toHaveTextContent(price(50_000));
-    expect(
-      breakdown.getByText('Cuotas diferidas').closest('div')
-    ).toHaveTextContent(price(276_000));
-    expect(breakdown.getByText('Intereses').closest('div')).toHaveTextContent(
-      price(12_000)
-    );
-    expect(
-      breakdown.getByText('Seguros y cargos').closest('div')
-    ).toHaveTextContent(price(9_900));
-    expect(
-      breakdown.getByText('Abonos y devoluciones').closest('div')
-    ).toHaveTextContent(price(300_000));
+    expect(rowOf('Diferencia con el banco')).toHaveTextContent(price(62_100));
   });
 
   it('cada compra a cuotas muestra su cuota, su número y su saldo', () => {

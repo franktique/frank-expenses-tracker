@@ -1,5 +1,19 @@
 import type { PeriodRef, Weekday } from '@/types/weekday-expenses';
 
+/** Years a month or a date can be queried for. */
+export const MIN_YEAR = 2000;
+export const MAX_YEAR = 9998;
+export const FIRST_MONTH = `${MIN_YEAR}-01`;
+export const LAST_MONTH = `${MAX_YEAR}-12`;
+
+/** The nearest month that can be queried. */
+export function clampMonth(month: string): string {
+  // By number: a year of five digits would not sort as text.
+  const year = Number(month.slice(0, month.indexOf('-')));
+  if (year < MIN_YEAR) return FIRST_MONTH;
+  return year > MAX_YEAR ? LAST_MONTH : month;
+}
+
 const MONTH_NAMES = [
   'enero',
   'febrero',

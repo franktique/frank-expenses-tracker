@@ -14,6 +14,7 @@ import {
 import {
   addMonths,
   capitalizeFirst,
+  clampMonth,
   formatMonth,
 } from '@/lib/weekday-expenses/dates';
 import {
@@ -29,27 +30,37 @@ interface CalendarViewProps {
 }
 
 export function CalendarView({
-  month,
+  month: requestedMonth,
   onMonthChange,
   onOpenDetail,
 }: CalendarViewProps) {
+  // A period can belong to a year that cannot be queried.
+  const month = clampMonth(requestedMonth);
   const result = useLatestFetch<CalendarResponse>(calendarUrl(month));
 
   const monthButton = (
     label: string,
     step: number,
     Icon: typeof ChevronLeft
-  ) => (
-    <Button
-      variant="outline"
-      size="icon"
-      className="hover:bg-muted hover:text-foreground"
-      aria-label={label}
-      onClick={() => onMonthChange(addMonths(month, step))}
-    >
-      <Icon aria-hidden="true" />
-    </Button>
-  );
+  ) => {
+    const target = addMonths(month, step);
+    const blocked = clampMonth(target) !== target;
+    return (
+      <Button
+        variant="outline"
+        size="icon"
+        className="hover:bg-muted hover:text-foreground aria-disabled:opacity-50"
+        aria-label={label}
+        // Not `disabled`: a disabled button loses the focus.
+        aria-disabled={blocked}
+        onClick={() => {
+          if (!blocked) onMonthChange(target);
+        }}
+      >
+        <Icon aria-hidden="true" />
+      </Button>
+    );
+  };
 
   const content = () => {
     if (result.status === 'error') {

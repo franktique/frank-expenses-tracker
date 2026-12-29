@@ -1,3 +1,5 @@
+import { MAX_PERIODS } from '@/lib/weekday-expenses/api-client';
+import { MAX_YEAR, MIN_YEAR } from '@/lib/weekday-expenses/dates';
 import { fieldIssue, type FieldIssue } from './api-errors';
 
 export type Parsed<T> =
@@ -15,10 +17,9 @@ export interface ItemsQuery {
 
 export const PAGE_SIZE = 100;
 
-const MAX_PERIODS = 240;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const isYear = (year: number) => year >= 2000 && year <= 9998;
+const isYear = (year: number) => year >= MIN_YEAR && year <= MAX_YEAR;
 
 const isMonth = (value: string) =>
   /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && isYear(Number(value.slice(0, 4)));

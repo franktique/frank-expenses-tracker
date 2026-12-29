@@ -2,6 +2,9 @@ import type { DetailRequest } from '@/types/weekday-expenses';
 
 const BASE_URL = '/api/dashboard/weekday-expenses';
 
+/** Most periods one query accepts; more would not fit in the address. */
+export const MAX_PERIODS = 240;
+
 // Ids, months and dates need no escaping.
 export function summaryUrl(periodIds: string[]): string {
   return `${BASE_URL}/summary?periodIds=${periodIds.join(',')}`;

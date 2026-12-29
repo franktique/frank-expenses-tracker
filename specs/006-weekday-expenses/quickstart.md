@@ -1,6 +1,6 @@
 # Quickstart: validar Gastos por día de la semana
 
-Contratos: [API](./contracts/api.md), [interfaz](./contracts/ui.md). Reglas: [data-model.md](./data-model.md). Confirmados contra la base local: la preparación de §1 y los datos de §2; el resto no se ha ejecutado todavía.
+Contratos: [API](./contracts/api.md), [interfaz](./contracts/ui.md). Reglas: [data-model.md](./data-model.md). Ejecutados contra la base local: §1 a §4. La medición de §5 no se ha ejecutado todavía.
 
 ## 1. Preparar
 
@@ -44,6 +44,7 @@ db < scripts/create-category-fund-relationships-migration.sql
 for m in expense-source-funds pending-expense credit-cards; do mig migrate-$m; done
 db -c 'ALTER TABLE credit_cards ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true'
 for m in credit-card-cutoff-day credit-card-limit events event-dates expense-details expense-verification category-credit-card; do mig migrate-$m; done
+mig migrate-payment-completions
 mig setup-settings
 for m in tipo-gasto default-day recurrence-to-categories; do get migrate-$m; done
 ```

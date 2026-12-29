@@ -60,9 +60,9 @@ export type DetailRequest =
 | Módulo | Exporta |
 |---|---|
 | `money.ts` | `divideRoundHalfUp(n: number, d: number): number`, `centsToPesos(c: number): number`, `averagePesos(c: number, occurrences: number): number \| null`, `formatPesos(pesos: number): string`, `formatCompactPesos(pesos: number): string`, `formatShare(part: number, total: number): string` |
-| `dates.ts` | `colombiaToday(now: Date): string`, `periodMonthKey(period: Pick<PeriodRef, 'month' \| 'year'>): string`, `weekdayOf(date: string): Weekday`, `daysOfMonth(month: string): string[]`, `addMonths(month: string, n: number): string`, `formatMonth(month: string): string`, `formatLongDate(date: string): string`, `capitalizeFirst(text: string): string`, `WEEKDAY_NAMES: Record<Weekday, string>`, `WEEKDAY_PLURALS: Record<Weekday, string>` |
+| `dates.ts` | `colombiaToday(now: Date): string`, `periodMonthKey(period: Pick<PeriodRef, 'month' \| 'year'>): string`, `weekdayOf(date: string): Weekday`, `daysOfMonth(month: string): string[]`, `addMonths(month: string, n: number): string`, `formatMonth(month: string): string`, `formatLongDate(date: string): string`, `capitalizeFirst(text: string): string`, `clampMonth(month: string): string`, `MIN_YEAR`, `MAX_YEAR`, `FIRST_MONTH`, `LAST_MONTH`, `WEEKDAY_NAMES: Record<Weekday, string>`, `WEEKDAY_PLURALS: Record<Weekday, string>` |
 | `highlight.ts` | `highlightedIndexes(values: (number \| null)[]): number[]`, `joinNames(names: string[]): string` |
-| `api-client.ts` | `summaryUrl(periodIds: string[]): string`, `calendarUrl(month: string): string`, `itemsUrl(request: DetailRequest, offset: number): string` |
+| `api-client.ts` | `summaryUrl(periodIds: string[]): string`, `calendarUrl(month: string): string`, `itemsUrl(request: DetailRequest, offset: number): string`, `MAX_PERIODS` (240, lo usan la ruta y la vista) |
 | `notices.ts` | `transfersNotice`, `outsidePeriodMonthNotice`, `outsideAverageNotice`, `otherMonthPeriodNotice`, `outsideRowAverageNotice`; todas `(amount: CountedAmount) => string \| null` |
 
 - Meses `YYYY-MM` y fechas `YYYY-MM-DD`. `formatMonth('2026-08')` → "agosto de 2026"; `formatLongDate('2026-08-31')` → "31 de agosto de 2026".

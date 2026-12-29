@@ -3,6 +3,7 @@ import {
   WEEKDAY_PLURALS,
   addMonths,
   capitalizeFirst,
+  clampMonth,
   colombiaToday,
   daysOfMonth,
   formatLongDate,
@@ -118,5 +119,18 @@ describe('texts', () => {
       6: 'sábados',
       7: 'domingos',
     });
+  });
+});
+
+describe('clampMonth', () => {
+  it.each([
+    ['1999-12', '2000-01'],
+    ['2000-01', '2000-01'],
+    ['2026-08', '2026-08'],
+    ['9998-12', '9998-12'],
+    ['9999-01', '9998-12'],
+    ['10000-01', '9998-12'],
+  ])('keeps %s within the months that can be queried', (month, expected) => {
+    expect(clampMonth(month)).toBe(expected);
   });
 });

@@ -29,7 +29,12 @@ export function WeekdayList({ days, onSelect }: WeekdayListProps) {
                 'h-auto w-full flex-col items-stretch gap-1 whitespace-normal p-3 text-left font-normal hover:bg-muted hover:text-foreground',
                 day.highlighted && 'border-2 border-foreground'
               )}
-              onClick={() => onSelect(day)}
+              // Safari does not focus a button on a mouse click, and the focus
+              // has to come back here when the detail closes.
+              onClick={(event) => {
+                event.currentTarget.focus();
+                onSelect(day);
+              }}
             >
               <span className="flex flex-wrap items-center justify-between gap-x-3">
                 <span className="flex flex-wrap items-center gap-x-2">

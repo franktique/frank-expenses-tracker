@@ -5,7 +5,7 @@ import { NoticesBlock } from '@/components/weekday-expenses/shared/notices-block
 import { PeriodBreakdown } from '@/components/weekday-expenses/week/period-breakdown';
 import { WeekdayList } from '@/components/weekday-expenses/week/weekday-list';
 import { useLatestFetch } from '@/hooks/use-latest-fetch';
-import { summaryUrl } from '@/lib/weekday-expenses/api-client';
+import { MAX_PERIODS, summaryUrl } from '@/lib/weekday-expenses/api-client';
 import { buildWeekViewModel } from '@/lib/weekday-expenses/week/view-model';
 import type {
   DetailRequest,
@@ -20,9 +20,19 @@ export interface WeekViewProps {
 }
 
 export function WeekView({ periodIds, measure, onOpenDetail }: WeekViewProps) {
+  const excess = periodIds.length - MAX_PERIODS;
   const summary = useLatestFetch<SummaryResponse>(
-    periodIds.length ? summaryUrl(periodIds) : null
+    periodIds.length && excess <= 0 ? summaryUrl(periodIds) : null
   );
+
+  if (excess > 0) {
+    return (
+      <p role="status">
+        Elegiste {periodIds.length} periodos y se pueden consultar {MAX_PERIODS}{' '}
+        como máximo. Quita al menos {excess}.
+      </p>
+    );
+  }
 
   if (summary.status === 'idle') return <p>Elige al menos un periodo</p>;
   if (summary.status === 'loading') return <LoadState status="loading" />;

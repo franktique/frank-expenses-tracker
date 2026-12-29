@@ -23,6 +23,7 @@ Ruta `/dashboard/weekday-expenses`. Título "Gastos por día de la semana". Subt
 | Promedio sin ocurrencias | "Aún no hay fechas transcurridas en los periodos elegidos, así que no hay promedio" |
 | Ningún valor > 0 | "Ningún día tiene un gasto mayor que cero" |
 | Selección vacía | "Elige al menos un periodo" y no se muestran los siete días |
+| Más de 240 periodos | "Elegiste 243 periodos y se pueden consultar 240 como máximo. Quita al menos 3." No se consulta ni se muestran los siete días |
 | Sin periodos creados | "Aún no hay periodos creados" |
 
 Si se cumplen varios casos sin día destacado, gana el primero de este orden: sin periodos creados, selección vacía, sin gastos, promedio sin ocurrencias, promedio sin gastos que promediar, ningún valor > 0. "Sin gastos" mira siempre el total de la selección, también en promedio; los días sin ocurrencias siguen diciendo "Sin promedio".
@@ -49,6 +50,7 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 
 ## Calendario
 
+- "Mes anterior" y "Mes siguiente" no salen de enero de 2000 a diciembre de 9998: en el límite quedan con `aria-disabled` y sin efecto, y un mes fuera de ese rango se muestra como el límite más cercano.
 - Tabla de 7 columnas, de lunes a domingo. Cada fecha es un botón con nombre completo: "31 de agosto de 2026, $ 50.000". También se puede abrir una fecha en cero.
 - Intensidad: `--primary` con opacidad de 0 a 0,5, proporcional al gasto. El texto usa siempre `text-foreground`.
 - Totales de columna: botón que muestra el monto completo al enfocar o pulsar; destacado con icono.
@@ -58,7 +60,7 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 
 - `Dialog` con el nombre del día o fecha, número de gastos y suma. En promedio añade ocurrencias y promedio.
 - Lista con fecha, periodo, categoría, descripción y monto. "Mostrar más" añade 100, conserva el foco y anuncia "200 de 250 gastos".
-- Al cerrar, el foco vuelve al botón que lo abrió. El diálogo se abre por `request`, sin `DialogTrigger`, y Radix no devuelve el foco en ese caso: el diálogo guarda `document.activeElement` al abrirse y lo enfoca en `onCloseAutoFocus` (con `preventDefault`), si sigue en la página.
+- Al cerrar, el foco vuelve al botón que lo abrió. El diálogo se abre por `request`, sin `DialogTrigger`, y Radix no devuelve el foco en ese caso: el diálogo guarda `document.activeElement` al abrirse y lo enfoca en `onCloseAutoFocus` (con `preventDefault`), si sigue en la página. Los botones que lo abren toman el foco al pulsarlos, porque Safari no lo hace con el ratón.
 
 ## Avisos
 

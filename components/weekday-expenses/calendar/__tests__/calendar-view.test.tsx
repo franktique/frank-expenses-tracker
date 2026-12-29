@@ -166,3 +166,31 @@ describe('CalendarView', () => {
     expect(api.aborted).toEqual([url('2026-09'), url('2026-08')]);
   });
 });
+
+describe('CalendarView at the months that can be queried', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it.each([
+    ['2000-01', 'Mes anterior', 'Mes siguiente', '2000-02'],
+    ['9998-12', 'Mes siguiente', 'Mes anterior', '9998-11'],
+  ])('does not leave %s', (month, blocked, open, next) => {
+    const { onMonthChange } = renderView(month);
+
+    fireEvent.click(button(blocked));
+    fireEvent.click(button(open));
+
+    expect(button(blocked)).toHaveAttribute('aria-disabled', 'true');
+    expect(button(open)).toHaveAttribute('aria-disabled', 'false');
+    expect(onMonthChange.mock.calls).toEqual([[next]]);
+  });
+
+  it.each([
+    ['1999-05', '2000-01', 'Enero de 2000'],
+    ['10000-01', '9998-12', 'Diciembre de 9998'],
+  ])('shows the nearest one instead of %s', (month, shown, name) => {
+    renderView(month);
+
+    expect(screen.getByRole('heading', { name })).toBeVisible();
+    expect(api.calls).toEqual([url(shown)]);
+  });
+});

@@ -91,7 +91,12 @@ function DateCell({
       type="button"
       className={cn(cellButton, 'relative min-h-12 py-1')}
       aria-label={`${formatLongDate(cell.date)}, ${money(cell.amountCents)}`}
-      onClick={() => onSelect(cell.date)}
+      // Safari does not focus a button on a mouse click, and the focus has to
+      // come back here when the detail closes.
+      onClick={(event) => {
+        event.currentTarget.focus();
+        onSelect(cell.date);
+      }}
     >
       <span
         aria-hidden="true"

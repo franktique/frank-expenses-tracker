@@ -205,3 +205,27 @@ describe('WeekView', () => {
     ]);
   });
 });
+
+describe('WeekView with more periods than one query accepts', () => {
+  const ids = (length: number) =>
+    Array.from(
+      { length },
+      (_, i) =>
+        `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` as string
+    );
+
+  it('explains the limit instead of asking', () => {
+    const { container } = renderView('total', ids(243));
+
+    expect(container.textContent).toBe(
+      'Elegiste 243 periodos y se pueden consultar 240 como máximo. Quita al menos 3.'
+    );
+    expect(server.calls).toEqual([]);
+  });
+
+  it('asks for exactly the limit', () => {
+    renderView('total', ids(240));
+
+    expect(server.calls).toEqual([summaryUrl(ids(240))]);
+  });
+});

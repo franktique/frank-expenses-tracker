@@ -31,7 +31,7 @@ export default function WeekdayExpensesPage() {
   // An error of another operation must not hide data that did load.
   if (!dataLoaded) {
     return (
-      <div lang="es" className="mx-auto w-[48rem] max-w-full px-3 sm:px-0">
+      <div lang="es" className="mx-auto w-[60rem] max-w-full px-3 sm:px-0">
         {isLoading ? (
           <LoadState status="loading" />
         ) : (

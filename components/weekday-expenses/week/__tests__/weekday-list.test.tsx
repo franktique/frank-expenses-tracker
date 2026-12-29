@@ -17,11 +17,15 @@ describe('WeekdayList', () => {
     render(<WeekdayList days={totalDays} onSelect={jest.fn()} />);
 
     expect(screen.getAllByRole('button').map(nameOf)).toEqual([
-      nb('Lunes, $ 90.000, 43 % del total, mayor gasto. Ver gastos'),
+      nb(
+        'Lunes, mayor gasto, $ 90.000, 43 %. Gasto más grande: Arriendo, $ 50.000 (56 % de lo gastado los lunes). 43 % del total. Ver gastos'
+      ),
       nb('Martes, $ 0, 0 % del total. Ver gastos'),
       nb('Miércoles, $ 20.000, 10 % del total. Ver gastos'),
       nb('Jueves, $ 10.000, 5 % del total. Ver gastos'),
-      nb('Viernes, $ 90.000, 43 % del total, mayor gasto. Ver gastos'),
+      nb(
+        'Viernes, mayor gasto, $ 90.000, 43 %. Gasto más grande: Cena, $ 60.000 (67 % de lo gastado los viernes). 43 % del total. Ver gastos'
+      ),
       nb('Sábado, $ 0, 0 % del total. Ver gastos'),
       nb('Domingo, $ 0, 0 % del total. Ver gastos'),
     ]);
@@ -34,14 +38,18 @@ describe('WeekdayList', () => {
       'Gasto más grande: Arriendo, $ 50.000 (56 % de lo gastado los lunes)'
     );
 
+    // Words, not one glued run: it is what the name has to contain.
     expect(monday.textContent).toBe(
-      ['Lunes', 'Mayor gasto', nb('$ 90.000'), nb('43 %'), line].join('')
+      `Lunes Mayor gasto ${nb('$ 90.000')} ${nb('43 %')} ${line}`
     );
     expect(monday.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
     expect(monday).toHaveClass('border-2', 'border-foreground');
-    expect(monday).toHaveAccessibleDescription(line);
+    // The line is part of the name, so it is not repeated as a description.
+    expect(monday).not.toHaveAttribute('aria-describedby');
 
-    expect(tuesday.textContent).toBe(['Martes', nb('$ 0'), nb('0 %')].join(''));
+    expect(tuesday.textContent?.trim()).toBe(
+      `Martes ${nb('$ 0')} ${nb('0 %')}`
+    );
     expect(tuesday.querySelectorAll('svg')).toHaveLength(0);
     expect(tuesday).not.toHaveClass('border-2');
     expect(tuesday).not.toHaveAttribute('aria-describedby');
@@ -59,9 +67,24 @@ describe('WeekdayList', () => {
     render(<WeekdayList days={averageDays} onSelect={jest.fn()} />);
     const tuesday = screen.getAllByRole('button')[1];
 
-    expect(tuesday.textContent).toBe(
-      ['Martes', nb('$ 0'), '8 martes'].join('')
-    );
+    expect(tuesday.textContent?.trim()).toBe(`Martes ${nb('$ 0')} 8 martes`);
+  });
+
+  it.each([
+    ['total', totalDays],
+    ['average', averageDays],
+  ])('names each day with its visible text in order, in %s', (_, days) => {
+    render(<WeekdayList days={days} onSelect={jest.fn()} />);
+    // What an automatic review compares: words without punctuation or case.
+    const words = (text: string | null) =>
+      (text ?? '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+
+    for (const button of screen.getAllByRole('button')) {
+      expect(words(nameOf(button))).toContain(words(button.textContent));
+    }
   });
 
   it('opens a day with the pointer or the keyboard', async () => {

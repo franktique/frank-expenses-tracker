@@ -131,17 +131,38 @@ export function buildWeekViewModel(
     const share = showShare
       ? formatShare(day.total.amountCents, totalCents)
       : null;
+    const secondary =
+      measure === 'total'
+        ? share
+        : value === null
+          ? null
+          : occurrencesText(day);
+    const line = isHighlighted ? largestLine(day, measure) : null;
 
-    let secondary = share;
-    let spoken = [name, amount, share && `${share} del total`];
-    if (measure === 'average') {
-      secondary = value === null ? null : occurrencesText(day);
-      spoken =
-        value === null
-          ? [name, NO_AVERAGE.toLowerCase()]
-          : [name, `${amount} en promedio`, secondary];
+    // The name repeats the visible text in its order, so that asking for what
+    // is read on screen finds the button; what is only spoken goes after it.
+    const visible = [
+      name,
+      isHighlighted ? 'mayor gasto' : null,
+      value === null ? NO_AVERAGE.toLowerCase() : amount,
+      secondary,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    let unit: string | null = null;
+    if (share) unit = `${share} del total`;
+    if (measure === 'average' && value !== null) unit = 'en promedio';
+    let spoken: string;
+    if (line) {
+      spoken = [visible, line, unit && capitalizeFirst(unit)]
+        .filter(Boolean)
+        .join('. ');
+    } else if (share) {
+      // The share closes the visible text: its unit just continues it.
+      spoken = `${visible} del total`;
+    } else {
+      spoken = [visible, unit].filter(Boolean).join(', ');
     }
-    if (isHighlighted) spoken.push('mayor gasto');
 
     return {
       weekday: day.weekday,
@@ -151,8 +172,8 @@ export function buildWeekViewModel(
       secondary,
       barRatio: value !== null && value > 0 && max > 0 ? value / max : 0,
       highlighted: isHighlighted,
-      largestLine: isHighlighted ? largestLine(day, measure) : null,
-      accessibleName: `${spoken.filter(Boolean).join(', ')}. Ver gastos`,
+      largestLine: line,
+      accessibleName: `${spoken}. Ver gastos`,
     };
   });
 

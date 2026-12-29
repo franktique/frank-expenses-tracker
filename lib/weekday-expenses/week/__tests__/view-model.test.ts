@@ -196,7 +196,7 @@ describe('days', () => {
           'Gasto más grande: Arriendo, $ 50.000 (56 % de lo gastado los lunes)'
         ),
         accessibleName: nb(
-          'Lunes, $ 90.000, 43 % del total, mayor gasto. Ver gastos'
+          'Lunes, mayor gasto, $ 90.000, 43 %. Gasto más grande: Arriendo, $ 50.000 (56 % de lo gastado los lunes). 43 % del total. Ver gastos'
         ),
       },
       zero(2, 'Martes', 8),
@@ -234,7 +234,7 @@ describe('days', () => {
           'Gasto más grande: Cena, $ 60.000 (67 % de lo gastado los viernes)'
         ),
         accessibleName: nb(
-          'Viernes, $ 90.000, 43 % del total, mayor gasto. Ver gastos'
+          'Viernes, mayor gasto, $ 90.000, 43 %. Gasto más grande: Cena, $ 60.000 (67 % de lo gastado los viernes). 43 % del total. Ver gastos'
         ),
       },
       zero(6, 'Sábado', 9),
@@ -261,7 +261,7 @@ describe('days', () => {
         'Gasto más grande: Mercado, $ 1.248.000 (100 % de lo promediado los viernes)'
       ),
       accessibleName: nb(
-        'Viernes, $ 96.000 en promedio, 13 viernes, mayor gasto. Ver gastos'
+        'Viernes, mayor gasto, $ 96.000, 13 viernes. Gasto más grande: Mercado, $ 1.248.000 (100 % de lo promediado los viernes). En promedio. Ver gastos'
       ),
     });
     expect(rowOf(response, 'average', 6)).toEqual({
@@ -273,7 +273,7 @@ describe('days', () => {
       barRatio: 0,
       highlighted: false,
       largestLine: null,
-      accessibleName: nb('Sábado, $ 0 en promedio, 1 sábado. Ver gastos'),
+      accessibleName: nb('Sábado, $ 0, 1 sábado, en promedio. Ver gastos'),
     });
     expect(rowOf(response, 'average', 7)).toEqual({
       weekday: 7,
@@ -302,7 +302,9 @@ describe('days', () => {
 
     expect(days.map((day) => day.secondary)).toEqual(Array(7).fill(null));
     expect(days[0]?.accessibleName).toBe(
-      nb('Lunes, $ 5.000, mayor gasto. Ver gastos')
+      nb(
+        'Lunes, mayor gasto, $ 5.000. Gasto más grande: Mercado, $ 5.000 (100 % de lo gastado los lunes). Ver gastos'
+      )
     );
     expect(days[1]?.barRatio).toBe(0);
   });

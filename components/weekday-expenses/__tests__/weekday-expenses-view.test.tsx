@@ -87,6 +87,8 @@ describe('WeekdayExpensesView', () => {
     const { container } = renderView();
 
     expect(container.firstElementChild).toHaveAttribute('lang', 'es');
+    // Wide enough for the comparison by period, never wider than the screen.
+    expect(container.firstElementChild).toHaveClass('w-[60rem]', 'max-w-full');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Gastos por día de la semana'
     );

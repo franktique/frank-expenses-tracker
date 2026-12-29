@@ -70,8 +70,10 @@ function Summary({
 
 function ItemList({
   items: { data, more, loadMore },
+  emptyText,
 }: {
   items: Extract<ExpenseItems, { status: 'success' }>;
+  emptyText: string;
 }) {
   const progress = useRef<HTMLParagraphElement>(null);
   const askedForMore = useRef(false);
@@ -82,7 +84,7 @@ function ItemList({
     if (complete && askedForMore.current) progress.current?.focus();
   }, [complete]);
 
-  if (data.items.length === 0) return <p>No hay gastos confirmados</p>;
+  if (data.items.length === 0) return <p>{emptyText}</p>;
 
   return (
     <>
@@ -149,7 +151,16 @@ function DetailBody({ request }: { request: DetailRequest }) {
   return (
     <>
       <Summary request={request} data={items.data} />
-      <ItemList items={items} />
+      {/* An average leaves confirmed expenses out, so an empty list there does
+          not mean that there are none. */}
+      <ItemList
+        items={items}
+        emptyText={
+          request.scope === 'weekday' && request.measure === 'average'
+            ? 'No hay gastos para promediar en las fechas transcurridas'
+            : 'No hay gastos confirmados'
+        }
+      />
     </>
   );
 }

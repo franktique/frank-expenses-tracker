@@ -32,7 +32,8 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 
 - Lista de siete botones, uno debajo de otro en todos los anchos, con nombre, barra proporcional y monto. Total: porcentaje. Promedio: ocurrencias ("13 viernes") y nunca porcentaje; sin ocurrencias, "Sin promedio".
 - Día destacado: borde, icono y texto "Mayor gasto", más una línea: "Gasto más grande: Arriendo, $ 900.000 (62 % de lo gastado los viernes)". En promedio: "(62 % de lo promediado los viernes)".
-- Nombre accesible completo: "Viernes, $ 1.250.000, 32 % del total, mayor gasto. Ver gastos". En promedio: "Viernes, $ 96.000 en promedio, 13 viernes, mayor gasto. Ver gastos"; sin ocurrencias: "Viernes, sin promedio. Ver gastos".
+- Nombre accesible: repite el texto visible en su orden y añade al final lo que solo se dice. Sin destacar: "Viernes, $ 1.250.000, 32 % del total. Ver gastos"; en promedio: "Viernes, $ 96.000, 13 viernes, en promedio. Ver gastos"; sin ocurrencias: "Viernes, sin promedio. Ver gastos".
+- Día destacado: "Viernes, mayor gasto, $ 1.250.000, 32 %. Gasto más grande: Arriendo, $ 900.000 (62 % de lo gastado los viernes). 32 % del total. Ver gastos"; en promedio termina en "en promedio. Ver gastos". La línea va en el nombre, sin `aria-describedby`.
 
 ## Selector de periodos
 
@@ -59,6 +60,7 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 ## Detalle
 
 - `Dialog` con el nombre del día o fecha, número de gastos y suma. En promedio añade ocurrencias y promedio.
+- Lista vacía: "No hay gastos confirmados"; en promedio, "No hay gastos para promediar en las fechas transcurridas".
 - Lista con fecha, periodo, categoría, descripción y monto. "Mostrar más" añade 100, conserva el foco y anuncia "200 de 250 gastos".
 - Al cerrar, el foco vuelve al botón que lo abrió. El diálogo se abre por `request`, sin `DialogTrigger`, y Radix no devuelve el foco en ese caso: el diálogo guarda `document.activeElement` al abrirse y lo enfoca en `onCloseAutoFocus` (con `preventDefault`), si sigue en la página. Los botones que lo abren toman el foco al pulsarlos, porque Safari no lo hace con el ratón.
 
@@ -85,3 +87,4 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 - Todo con teclado y foco visible. Contraste mínimo 4,5:1 en tema claro y oscuro.
 - No usar texto blanco sobre `--primary` o `--accent`. Botones `outline` o `ghost`; el estado activo de los conmutadores se sobrescribe con `bg-foreground text-background`.
 - Desde 360 px la página no se desplaza en horizontal.
+- La función mide 60rem, o lo disponible si es menos: a 1280 px el desglose muestra los siete días sin desplazarse.

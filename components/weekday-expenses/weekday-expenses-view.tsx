@@ -121,10 +121,11 @@ export function WeekdayExpensesView({
 
   return (
     // The tab layout shrinks to what it contains, so the width is stated: it
-    // would otherwise change with the view.
+    // would otherwise change with the view. It is the one that fits the seven
+    // columns of the comparison by period.
     <div
       lang="es"
-      className="mx-auto w-[48rem] max-w-full space-y-4 px-3 sm:px-0"
+      className="mx-auto w-[60rem] max-w-full space-y-4 px-3 sm:px-0"
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>

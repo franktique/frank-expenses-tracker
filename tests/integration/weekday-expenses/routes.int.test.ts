@@ -5,11 +5,7 @@ import { GET as dashboardRoute } from '@/app/api/dashboard/route';
 import { GET as calendarRoute } from '@/app/api/dashboard/weekday-expenses/calendar/route';
 import { GET as itemsRoute } from '@/app/api/dashboard/weekday-expenses/items/route';
 import { GET as summaryRoute } from '@/app/api/dashboard/weekday-expenses/summary/route';
-import {
-  colombiaToday,
-  daysOfMonth,
-  weekdayOf,
-} from '@/lib/weekday-expenses/dates';
+import { daysOfMonth, weekdayOf } from '@/lib/weekday-expenses/dates';
 import type {
   ExpenseItem,
   ItemsResponse,
@@ -71,7 +67,33 @@ const plusDays = (date: string, days: number) =>
 
 afterAll(cleanUp, 180_000);
 
+// The last second of a year in Colombia, already the next year in UTC.
+const NOW = '2027-01-01T04:59:59Z';
+const TODAY = '2026-12-31';
+
 describe('weekday expenses routes against the database', () => {
+  // Only the date is faked: the database driver needs the real timers.
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date(NOW),
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+      ],
+    });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   let year: number;
   let january: PeriodRef;
   let february: PeriodRef;
@@ -184,7 +206,7 @@ describe('weekday expenses routes against the database', () => {
     });
 
     return {
-      today: colombiaToday(new Date()),
+      today: TODAY,
       periods: [january, february],
       weekdays: weekdays.map((weekday) => ({
         weekday,

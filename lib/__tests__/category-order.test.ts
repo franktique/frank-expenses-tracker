@@ -1,4 +1,8 @@
-import { compareCategories, parseCategorySortOrder } from '../category-order';
+import {
+  compareCategories,
+  getSortOrderGroups,
+  parseCategorySortOrder,
+} from '../category-order';
 
 describe('compareCategories', () => {
   const sorted = (list: { name: string; sortOrder?: number | null }[]) =>
@@ -50,5 +54,42 @@ describe('parseCategorySortOrder', () => {
 
   it.each(['', '-1', '1.5', '1000', 'abc'])('rejects %p', (text) => {
     expect(parseCategorySortOrder(text)).toBeNull();
+  });
+});
+
+describe('getSortOrderGroups', () => {
+  const item = (category_id: string, sort_order?: number | null) => ({
+    category_id,
+    sort_order,
+  });
+
+  it('groups shared orders under their last category and skips single ones', () => {
+    const [a, b, c, d, e, f] = [
+      item('a', 0),
+      item('b', 0),
+      item('c', 10),
+      item('d', 20),
+      item('e', 20),
+      item('f', 20),
+    ];
+    expect([...getSortOrderGroups([a, b, c, d, e, f])]).toEqual([
+      ['b', [a, b]],
+      ['f', [d, e, f]],
+    ]);
+  });
+
+  it('never groups the default order, explicit or missing', () => {
+    const [a, b] = [item('a', 1), item('b', 1)];
+    expect([
+      ...getSortOrderGroups([a, b, item('c'), item('d', null), item('e', 50)]),
+    ]).toEqual([['b', [a, b]]]);
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['a single group covering the whole list', [item('a', 5), item('b', 5)]],
+    ['all different orders', [item('a', 1), item('b', 2)]],
+  ])('returns no groups for %s', (_, items) => {
+    expect([...getSortOrderGroups(items)]).toEqual([]);
   });
 });

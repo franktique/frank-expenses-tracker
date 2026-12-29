@@ -15,7 +15,7 @@ const row = (category_name: string, sort_order: number | null) => ({
   sort_order,
 });
 
-const getNames = async (rows: ReturnType<typeof row>[], query = '') => {
+const getSummary = async (rows: ReturnType<typeof row>[], query = '') => {
   mockSql
     .mockResolvedValueOnce([{ id: 'p1', name: 'Diciembre', is_open: true }])
     .mockResolvedValueOnce([{ total_income: '0' }])
@@ -26,10 +26,11 @@ const getNames = async (rows: ReturnType<typeof row>[], query = '') => {
   const res = await GET(new NextRequest(`http://t/api/dashboard${query}`));
   expect(res.status).toBe(200);
   const data = await res.json();
-  return data.budgetSummary.map(
-    (item: { category_name: string }) => item.category_name
-  );
+  return data.budgetSummary as { category_name: string; sort_order: number }[];
 };
+
+const getNames = async (...args: Parameters<typeof getSummary>) =>
+  (await getSummary(...args)).map((item) => item.category_name);
 
 describe('GET /api/dashboard category order', () => {
   beforeEach(() => {
@@ -61,5 +62,18 @@ describe('GET /api/dashboard category order', () => {
     expect(
       await getNames([row('Zapatos', null), row('Arriendo', null)])
     ).toEqual(['Arriendo', 'Zapatos']);
+  });
+
+  it('returns the order of each category, 50 when it has none', async () => {
+    const summary = await getSummary([row('Bus', null), row('Mercado', 10)]);
+    expect(
+      summary.map(({ category_name, sort_order }) => [
+        category_name,
+        sort_order,
+      ])
+    ).toEqual([
+      ['Mercado', 10],
+      ['Bus', 50],
+    ]);
   });
 });

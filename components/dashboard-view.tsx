@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { Fragment, useEffect, useState, useMemo } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -78,6 +78,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { getCategoryNameStyle } from '@/lib/category-styling';
+import {
+  DEFAULT_CATEGORY_SORT_ORDER,
+  getSortOrderGroups,
+} from '@/lib/category-order';
+import { BudgetSubtotalRow } from '@/components/budget-subtotal-row';
 import { ExportBudgetSummaryButton } from '@/components/export-budget-summary-button';
 
 // DashboardData type is now imported from @/types/dashboard
@@ -156,6 +161,17 @@ export function DashboardView() {
     sortBy,
     sortDirection,
   ]);
+
+  // Sorting by day scatters the categories that share an order, so no groups then
+  const { subtotalGroups, groupedCategoryIds } = useMemo(() => {
+    const groups = getSortOrderGroups(sortBy ? [] : sortedBudgetSummary);
+    return {
+      subtotalGroups: groups,
+      groupedCategoryIds: new Set(
+        [...groups.values()].flat().map((item) => item.category_id)
+      ),
+    };
+  }, [sortBy, sortedBudgetSummary]);
 
   // Memoized filtered budget summary (unsorted) for calculations
   const filteredBudgetSummary = useMemo(() => {
@@ -248,6 +264,7 @@ export function DashboardView() {
               category_id: item.category_id || '',
               category_name: item.category_name || '',
               default_day: item.default_day ?? null,
+              sort_order: item.sort_order ?? DEFAULT_CATEGORY_SORT_ORDER,
               credit_budget: isNaN(Number(item.credit_budget))
                 ? 0
                 : Number(item.credit_budget),
@@ -904,99 +921,116 @@ export function DashboardView() {
                       const { backgroundClass, showPendingIndicator } =
                         getCategoryRowStatus(item, isCompleted);
 
-                      const fullClassName = `font-medium ${categoryNameStyle} ${backgroundClass}`;
+                      const groupClass = groupedCategoryIds.has(
+                        item.category_id
+                      )
+                        ? 'border-l-4 border-l-primary'
+                        : '';
+                      const subtotalGroup = subtotalGroups.get(
+                        item.category_id
+                      );
+
+                      const fullClassName = `font-medium ${categoryNameStyle} ${backgroundClass} ${groupClass}`;
 
                       return (
-                        <TableRow key={item.category_id} className="group">
-                          <TableCell className={fullClassName}>
-                            <div className="flex items-center gap-2">
-                              <Checkbox
-                                checked={completedIds.has(item.category_id)}
-                                onCheckedChange={(v) =>
-                                  setCompleted(item.category_id, v === true)
-                                }
-                                onClick={(e) => e.stopPropagation()}
-                                disabled={!dashboardData?.activePeriod?.id}
-                                aria-label={
-                                  completedIds.has(item.category_id)
-                                    ? 'Desmarcar pago completado'
-                                    : 'Marcar pago completado'
-                                }
-                                title={
-                                  completedIds.has(item.category_id)
-                                    ? 'Desmarcar pago completado'
-                                    : 'Marcar pago completado'
-                                }
-                              />
-                              <span>{item.category_name}</span>
-                              {showPendingIndicator && (
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Clock
-                                        className="h-4 w-4 text-muted-foreground"
-                                        aria-label="Gastos pendientes"
-                                        data-testid="pending-indicator"
-                                      />
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      Tiene gastos pendientes por{' '}
-                                      {formatCurrency(item.pending_amount)}
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              )}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 w-6 p-0 opacity-0 transition-opacity hover:bg-accent group-hover:opacity-100"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedCategoryId(item.category_id);
-                                  setIsQuickAddExpenseOpen(true);
-                                }}
-                                title={`Agregar gasto para ${item.category_name}`}
-                              >
-                                <PlusCircle className="h-4 w-4 text-muted-foreground hover:text-primary" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {item.default_day ?? 1}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(item.credit_budget)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(item.cash_debit_budget)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(item.total_amount)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(item.credit_amount)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(item.debit_amount)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(item.cash_amount)}
-                          </TableCell>
-                          <TableCell
-                            className={`text-right ${
-                              item.remaining < 0 ? 'text-destructive' : ''
-                            }`}
-                          >
-                            {formatCurrency(item.remaining)}
-                          </TableCell>
-                          <TableCell
-                            className={`text-right ${
-                              runningBalance < 0 ? 'text-destructive' : ''
-                            }`}
-                          >
-                            {formatCurrency(runningBalance)}
-                          </TableCell>
-                        </TableRow>
+                        <Fragment key={item.category_id}>
+                          <TableRow className="group">
+                            <TableCell className={fullClassName}>
+                              <div className="flex items-center gap-2">
+                                <Checkbox
+                                  checked={completedIds.has(item.category_id)}
+                                  onCheckedChange={(v) =>
+                                    setCompleted(item.category_id, v === true)
+                                  }
+                                  onClick={(e) => e.stopPropagation()}
+                                  disabled={!dashboardData?.activePeriod?.id}
+                                  aria-label={
+                                    completedIds.has(item.category_id)
+                                      ? 'Desmarcar pago completado'
+                                      : 'Marcar pago completado'
+                                  }
+                                  title={
+                                    completedIds.has(item.category_id)
+                                      ? 'Desmarcar pago completado'
+                                      : 'Marcar pago completado'
+                                  }
+                                />
+                                <span>{item.category_name}</span>
+                                {showPendingIndicator && (
+                                  <TooltipProvider>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Clock
+                                          className="h-4 w-4 text-muted-foreground"
+                                          aria-label="Gastos pendientes"
+                                          data-testid="pending-indicator"
+                                        />
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        Tiene gastos pendientes por{' '}
+                                        {formatCurrency(item.pending_amount)}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </TooltipProvider>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 w-6 p-0 opacity-0 transition-opacity hover:bg-accent group-hover:opacity-100"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedCategoryId(item.category_id);
+                                    setIsQuickAddExpenseOpen(true);
+                                  }}
+                                  title={`Agregar gasto para ${item.category_name}`}
+                                >
+                                  <PlusCircle className="h-4 w-4 text-muted-foreground hover:text-primary" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {item.default_day ?? 1}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(item.credit_budget)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(item.cash_debit_budget)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(item.total_amount)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(item.credit_amount)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(item.debit_amount)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(item.cash_amount)}
+                            </TableCell>
+                            <TableCell
+                              className={`text-right ${
+                                item.remaining < 0 ? 'text-destructive' : ''
+                              }`}
+                            >
+                              {formatCurrency(item.remaining)}
+                            </TableCell>
+                            <TableCell
+                              className={`text-right ${
+                                runningBalance < 0 ? 'text-destructive' : ''
+                              }`}
+                            >
+                              {formatCurrency(runningBalance)}
+                            </TableCell>
+                          </TableRow>
+                          {subtotalGroup && (
+                            <BudgetSubtotalRow
+                              items={subtotalGroup}
+                              balance={runningBalance}
+                            />
+                          )}
+                        </Fragment>
                       );
                     });
                   })()}

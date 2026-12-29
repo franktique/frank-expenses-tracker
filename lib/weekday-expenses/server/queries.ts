@@ -14,6 +14,7 @@ export interface SummaryGroup extends CountedAmount {
   periodId: string;
   date: string;
   isTransfer: boolean;
+  isExcluded: boolean;
   hasNegative: boolean;
   largest: LargestExpense;
 }
@@ -22,6 +23,7 @@ export interface SummaryGroup extends CountedAmount {
 export interface CalendarGroup extends CountedAmount {
   date: string;
   isTransfer: boolean;
+  isExcluded: boolean;
   periodMonth: Pick<PeriodRef, 'month' | 'year'>;
 }
 
@@ -41,13 +43,15 @@ export async function fetchSelectedPeriods(
 }
 
 export async function fetchSummaryGroups(
-  periodIds: string[]
+  periodIds: string[],
+  excludedCategoryIds: string[]
 ): Promise<SummaryGroup[]> {
   const rows = await sql`
     SELECT
       e.period_id,
       to_char(e.date, 'YYYY-MM-DD') AS date,
       (e.destination_fund_id IS NOT NULL) AS is_transfer,
+      (e.category_id = ANY(${excludedCategoryIds}::uuid[])) AS is_excluded,
       COUNT(*)::int AS count,
       (SUM(e.amount) * 100)::bigint::text AS amount_cents,
       BOOL_OR(e.amount < 0) AS has_negative,
@@ -65,13 +69,15 @@ export async function fetchSummaryGroups(
     JOIN categories c ON c.id = e.category_id
     WHERE (e.pending IS NULL OR e.pending = false)
       AND e.period_id = ANY(${periodIds}::uuid[])
-    GROUP BY e.period_id, e.date, (e.destination_fund_id IS NOT NULL)
+    GROUP BY e.period_id, e.date, (e.destination_fund_id IS NOT NULL),
+      is_excluded
   `;
 
   return rows.map((row: any) => ({
     periodId: row.period_id,
     date: row.date,
     isTransfer: row.is_transfer,
+    isExcluded: row.is_excluded,
     count: row.count,
     amountCents: parseCents(row.amount_cents),
     hasNegative: row.has_negative,
@@ -83,7 +89,8 @@ export async function fetchSummaryGroups(
 }
 
 export async function fetchCalendarGroups(
-  month: string
+  month: string,
+  excludedCategoryIds: string[]
 ): Promise<CalendarGroup[]> {
   const from = `${month}-01`;
   const before = `${addMonths(month, 1)}-01`;
@@ -91,6 +98,7 @@ export async function fetchCalendarGroups(
     SELECT
       to_char(e.date, 'YYYY-MM-DD') AS date,
       (e.destination_fund_id IS NOT NULL) AS is_transfer,
+      (e.category_id = ANY(${excludedCategoryIds}::uuid[])) AS is_excluded,
       p.month AS period_month,
       p.year AS period_year,
       COUNT(*)::int AS count,
@@ -99,12 +107,14 @@ export async function fetchCalendarGroups(
     JOIN periods p ON p.id = e.period_id
     WHERE (e.pending IS NULL OR e.pending = false)
       AND e.date >= ${from}::date AND e.date < ${before}::date
-    GROUP BY e.date, (e.destination_fund_id IS NOT NULL), p.month, p.year
+    GROUP BY e.date, (e.destination_fund_id IS NOT NULL), p.month, p.year,
+      is_excluded
   `;
 
   return rows.map((row: any) => ({
     date: row.date,
     isTransfer: row.is_transfer,
+    isExcluded: row.is_excluded,
     periodMonth: { month: row.period_month, year: row.period_year },
     count: row.count,
     amountCents: parseCents(row.amount_cents),
@@ -117,6 +127,7 @@ export async function fetchItemsPage({
   date,
   asOf,
   offset,
+  excludedCategoryIds,
 }: ItemsQuery): Promise<ItemsPage> {
   // The totals are joined to the page so that they survive an empty one.
   // With asOf, only dates of the months of the periods, up to that day.
@@ -126,6 +137,7 @@ export async function fetchItemsPage({
       FROM expenses e
       WHERE (e.pending IS NULL OR e.pending = false)
         AND e.destination_fund_id IS NULL
+        AND e.category_id <> ALL(${excludedCategoryIds}::uuid[])
         AND (${periodIds}::uuid[] IS NULL OR e.period_id = ANY(${periodIds}::uuid[]))
         AND (${weekday}::int IS NULL OR EXTRACT(ISODOW FROM e.date) = ${weekday}::int)
         AND (${date}::date IS NULL OR e.date = ${date}::date)

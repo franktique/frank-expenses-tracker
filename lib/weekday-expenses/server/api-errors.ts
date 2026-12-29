@@ -19,8 +19,12 @@ const FIELD_MESSAGES: Record<FieldErrorCode, string> = {
   NOT_ALLOWED: 'Este parámetro no corresponde a la consulta',
 };
 
-export function fieldIssue(path: string, code: FieldErrorCode): FieldIssue {
-  return { path, code, message: FIELD_MESSAGES[code] };
+export function fieldIssue(
+  path: string,
+  code: FieldErrorCode,
+  message: string = FIELD_MESSAGES[code]
+): FieldIssue {
+  return { path, code, message };
 }
 
 export function validationError(fields: FieldIssue[]): NextResponse {

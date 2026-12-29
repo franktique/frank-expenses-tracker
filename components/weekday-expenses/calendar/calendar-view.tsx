@@ -18,6 +18,7 @@ import {
   formatMonth,
 } from '@/lib/weekday-expenses/dates';
 import {
+  excludedCategoriesNotice,
   otherMonthPeriodNotice,
   transfersNotice,
 } from '@/lib/weekday-expenses/notices';
@@ -25,18 +26,22 @@ import type { CalendarResponse, DetailRequest } from '@/types/weekday-expenses';
 
 interface CalendarViewProps {
   month: string;
+  excludedCategoryIds?: string[];
   onMonthChange: (month: string) => void;
   onOpenDetail: (request: DetailRequest) => void;
 }
 
 export function CalendarView({
   month: requestedMonth,
+  excludedCategoryIds,
   onMonthChange,
   onOpenDetail,
 }: CalendarViewProps) {
   // A period can belong to a year that cannot be queried.
   const month = clampMonth(requestedMonth);
-  const result = useLatestFetch<CalendarResponse>(calendarUrl(month));
+  const result = useLatestFetch<CalendarResponse>(
+    calendarUrl(month, excludedCategoryIds)
+  );
 
   const monthButton = (
     label: string,
@@ -69,7 +74,7 @@ export function CalendarView({
     if (result.status !== 'success') return <LoadState status="loading" />;
 
     const grid = buildMonthGrid(month, result.data.days);
-    const { transfers, otherMonthPeriod } = result.data.notices;
+    const { transfers, excluded, otherMonthPeriod } = result.data.notices;
     return (
       <>
         <p data-testid="calendar-phrase" className="font-medium">
@@ -82,6 +87,7 @@ export function CalendarView({
         <NoticesBlock
           notices={[
             transfersNotice(transfers),
+            excludedCategoriesNotice(excluded),
             otherMonthPeriodNotice(otherMonthPeriod),
           ].filter((notice): notice is string => notice !== null)}
         />

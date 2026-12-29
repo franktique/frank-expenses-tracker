@@ -16,6 +16,13 @@ export const transfersNotice = notice(
   (n, money) => `Se excluyeron ${n} transferencias entre fondos por ${money}.`
 );
 
+export const excludedCategoriesNotice = notice(
+  (n, money) =>
+    `Se excluyó ${n} gasto por ${money} de las categorías que elegiste.`,
+  (n, money) =>
+    `Se excluyeron ${n} gastos por ${money} de las categorías que elegiste.`
+);
+
 export const outsidePeriodMonthNotice = notice(
   (n, money) =>
     `${n} gasto por ${money} tiene fecha fuera del mes de su periodo.`,

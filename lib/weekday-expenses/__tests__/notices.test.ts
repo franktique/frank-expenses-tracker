@@ -4,6 +4,7 @@ import {
   outsidePeriodMonthNotice,
   outsideRowAverageNotice,
   transfersNotice,
+  excludedCategoriesNotice,
 } from '@/lib/weekday-expenses/notices';
 
 const NBSP = '\u00a0';
@@ -50,5 +51,17 @@ describe.each([
 
   it('says nothing without expenses', () => {
     expect(notice({ count: 0, amountCents: 0 })).toBeNull();
+  });
+});
+
+describe('excludedCategoriesNotice', () => {
+  const plain = (text: string | null) => text?.replace(/\u00a0/g, ' ') ?? null;
+
+  it.each([
+    [0, 0, null],
+    [1, 100, 'Se excluyó 1 gasto por $ 1 de las categorías que elegiste.'],
+    [2, 200, 'Se excluyeron 2 gastos por $ 2 de las categorías que elegiste.'],
+  ])('words %i expenses', (count, amountCents, text) => {
+    expect(plain(excludedCategoriesNotice({ count, amountCents }))).toBe(text);
   });
 });

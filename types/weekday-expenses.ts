@@ -43,6 +43,7 @@ export interface SummaryResponse {
   rows: { periodId: string; weekdays: BreakdownCell[] }[];
   notices: {
     transfers: CountedAmount;
+    excluded: CountedAmount;
     outsidePeriodMonth: CountedAmount;
     outsideAverage: CountedAmount;
     outsideRowAverage: CountedAmount;
@@ -51,7 +52,11 @@ export interface SummaryResponse {
 export interface CalendarResponse {
   month: string;
   days: ({ date: string } & CountedAmount)[];
-  notices: { transfers: CountedAmount; otherMonthPeriod: CountedAmount };
+  notices: {
+    transfers: CountedAmount;
+    excluded: CountedAmount;
+    otherMonthPeriod: CountedAmount;
+  };
 }
 export interface ExpenseItem {
   id: string;
@@ -66,7 +71,7 @@ export interface ItemsResponse extends CountedAmount {
   nextOffset: number | null;
 }
 
-export type DetailRequest =
+type DetailScope =
   | {
       scope: 'weekday';
       weekday: Weekday;
@@ -82,3 +87,13 @@ export type DetailRequest =
       occurrences: number;
     }
   | { scope: 'date'; date: string };
+
+export type DetailRequest = DetailScope & {
+  /** Categories left out of what was on screen. */
+  excludedCategoryIds?: string[];
+};
+
+export interface CategoryRef {
+  id: string;
+  name: string;
+}

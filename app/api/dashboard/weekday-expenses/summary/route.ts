@@ -16,9 +16,10 @@ export async function GET(request: NextRequest) {
   if (!parsed.ok) return validationError(parsed.fields);
 
   try {
+    const { periodIds, excludedCategoryIds } = parsed.value;
     const [periods, groups] = await Promise.all([
-      fetchSelectedPeriods(parsed.value.periodIds),
-      fetchSummaryGroups(parsed.value.periodIds),
+      fetchSelectedPeriods(periodIds),
+      fetchSummaryGroups(periodIds, excludedCategoryIds),
     ]);
     const today = colombiaToday(new Date());
     return NextResponse.json(buildSummary({ periods, groups, today }));

@@ -147,6 +147,7 @@ export const summaryResponse: SummaryResponse = {
   ],
   notices: {
     transfers: { count: 1, amountCents: 2000000 },
+    excluded: { count: 0, amountCents: 0 },
     outsidePeriodMonth: { count: 1, amountCents: 3000000 },
     outsideAverage: { count: 2, amountCents: 4000000 },
     outsideRowAverage: { count: 2, amountCents: 4000000 },
@@ -166,6 +167,7 @@ export const calendarResponse: CalendarResponse = {
   ],
   notices: {
     transfers: { count: 1, amountCents: 2000000 },
+    excluded: { count: 0, amountCents: 0 },
     otherMonthPeriod: { count: 1, amountCents: 5000000 },
   },
 };

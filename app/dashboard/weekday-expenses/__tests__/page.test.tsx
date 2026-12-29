@@ -30,6 +30,7 @@ const budget = (overrides: Record<string, unknown> = {}) =>
       isOpen: false,
     })),
     activePeriod: { ...august, is_open: true, isOpen: true },
+    categories: [{ id: 'c1', name: 'Hogar', tipo_gasto: 'F' }],
     dataLoaded: true,
     isLoading: false,
     error: null,
@@ -58,6 +59,7 @@ describe('weekday expenses page', () => {
       activePeriodId: august.id,
       periodsReady: true,
       today: '2026-12-28',
+      categories: [{ id: 'c1', name: 'Hogar' }],
     });
   });
 
@@ -71,6 +73,7 @@ describe('weekday expenses page', () => {
       activePeriodId: null,
       periodsReady: true,
       today: '2026-12-28',
+      categories: [{ id: 'c1', name: 'Hogar' }],
     });
   });
 

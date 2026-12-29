@@ -58,11 +58,12 @@ describe('GET /api/dashboard/weekday-expenses/calendar', () => {
       ],
       notices: {
         transfers: { count: 1, amountCents: 900 },
+        excluded: { count: 0, amountCents: 0 },
         otherMonthPeriod: { count: 1, amountCents: 5000000 },
       },
     });
     expect(mockSql.mock.calls.map(([, ...values]) => values)).toEqual([
-      ['2026-08-01', '2026-09-01'],
+      [[], '2026-08-01', '2026-09-01'],
     ]);
   });
 
@@ -80,6 +81,31 @@ describe('GET /api/dashboard/weekday-expenses/calendar', () => {
       errorDetails: { fields: [{ path: 'month', code, message }] },
     });
     expect(mockSql).not.toHaveBeenCalled();
+  });
+
+  it('reports the excluded categories instead of adding them', async () => {
+    const id = '33333333-3333-4333-8333-333333333333';
+    mockSql.mockResolvedValueOnce([
+      { ...row('2026-08-31', '500', 7), is_excluded: true },
+    ]);
+
+    const response = await get(`?month=2026-08&excludedCategoryIds=${id}`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      month: '2026-08',
+      days: [],
+      notices: {
+        transfers: { count: 0, amountCents: 0 },
+        excluded: { count: 1, amountCents: 500 },
+        otherMonthPeriod: { count: 0, amountCents: 0 },
+      },
+    });
+    expect(mockSql.mock.calls[0].slice(1)).toEqual([
+      [id],
+      '2026-08-01',
+      '2026-09-01',
+    ]);
   });
 
   it('hides a database error', async () => {

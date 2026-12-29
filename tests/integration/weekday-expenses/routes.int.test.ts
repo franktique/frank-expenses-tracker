@@ -220,6 +220,7 @@ describe('weekday expenses routes against the database', () => {
       ],
       notices: {
         transfers: { count: 1, amountCents: 2000000 },
+        excluded: { count: 0, amountCents: 0 },
         outsidePeriodMonth: { count: 1, amountCents: 3000000 },
         outsideAverage: { count: 5, amountCents: 14020089 },
         outsideRowAverage: { count: 5, amountCents: 14020089 },
@@ -261,6 +262,7 @@ describe('weekday expenses routes against the database', () => {
       ],
       notices: {
         transfers: { count: 1, amountCents: 2000000 },
+        excluded: { count: 0, amountCents: 0 },
         otherMonthPeriod: { count: 0, amountCents: 0 },
       },
     });
@@ -269,6 +271,7 @@ describe('weekday expenses routes against the database', () => {
       days: [{ date: dates.march, count: 1, amountCents: 3000000 }],
       notices: {
         transfers: { count: 0, amountCents: 0 },
+        excluded: { count: 0, amountCents: 0 },
         otherMonthPeriod: { count: 1, amountCents: 3000000 },
       },
     });
@@ -282,6 +285,7 @@ describe('weekday expenses routes against the database', () => {
         days: [],
         notices: {
           transfers: { count: 0, amountCents: 0 },
+          excluded: { count: 0, amountCents: 0 },
           otherMonthPeriod: { count: 0, amountCents: 0 },
         },
       });
@@ -354,6 +358,44 @@ describe('weekday expenses routes against the database', () => {
     // Dated in March, a month without a chosen period.
     expect(await average(6, `${year}-12-31`)).toEqual(nothing);
     expect(await average(5, plusDays(dates.friday, -1))).toEqual(nothing);
+  });
+
+  it('leaves the excluded categories out of every figure', async () => {
+    const chosen = `periodIds=${january.id},${february.id}`;
+    const [{ category_id: categoryId }] = await readRows<{
+      category_id: string;
+    }>(sql`SELECT category_id FROM expenses WHERE id = ${ids.rent}`);
+    const excluded = `excludedCategoryIds=${categoryId}`;
+    const none = { count: 0, amountCents: 0 };
+
+    const filtered = await expectOk(
+      await summaryRoute(
+        request('GET', `${BASE}/summary?${chosen}&${excluded}`)
+      ),
+      'summary'
+    );
+    // Every expense of the run shares the category, transfers apart.
+    expect(filtered.notices.transfers).toEqual({
+      count: 1,
+      amountCents: 2000000,
+    });
+    expect(filtered.weekdays.map((day: any) => day.total.amountCents)).toEqual([
+      0, 0, 0, 0, 0, 0, 0,
+    ]);
+    expect(filtered.notices.excluded.count).toBeGreaterThan(0);
+
+    const month = await expectOk(
+      await calendarRoute(
+        request('GET', `${BASE}/calendar?month=${year}-01&${excluded}`)
+      ),
+      'calendar'
+    );
+    expect(month.days).toEqual([]);
+    expect(month.notices.otherMonthPeriod).toEqual(none);
+
+    expect(
+      await items(`scope=weekday&${chosen}&weekday=1&measure=total&${excluded}`)
+    ).toEqual({ ...none, items: [], nextOffset: null });
   });
 
   it('pages 250 expenses without repeating or missing any', async () => {

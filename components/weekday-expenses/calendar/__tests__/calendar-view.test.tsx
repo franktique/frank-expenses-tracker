@@ -18,7 +18,7 @@ const quiet = { count: 0, amountCents: 0 };
 const july: CalendarResponse = {
   month: '2026-07',
   days: [{ date: '2026-07-07', amountCents: 1000000, count: 1 }],
-  notices: { transfers: quiet, otherMonthPeriod: quiet },
+  notices: { transfers: quiet, excluded: quiet, otherMonthPeriod: quiet },
 };
 
 const augustPhrase =

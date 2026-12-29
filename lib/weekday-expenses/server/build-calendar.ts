@@ -10,12 +10,17 @@ export function buildCalendar(
   const days = new Map<string, CalendarResponse['days'][number]>();
   const notices: CalendarResponse['notices'] = {
     transfers: { count: 0, amountCents: 0 },
+    excluded: { count: 0, amountCents: 0 },
     otherMonthPeriod: { count: 0, amountCents: 0 },
   };
 
   for (const group of groups) {
     if (group.isTransfer) {
       addCounted(notices.transfers, group);
+      continue;
+    }
+    if (group.isExcluded) {
+      addCounted(notices.excluded, group);
       continue;
     }
     if (periodMonthKey(group.periodMonth) !== month) {

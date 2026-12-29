@@ -18,6 +18,23 @@ de periodos ni el promedio.
 En las dos vistas, un día o una fecha abren la lista de sus gastos, de mayor a
 menor, de 100 en 100.
 
+## Excluir categorías
+
+"Excluir categorías" quita categorías de todas las cifras de la página: totales,
+promedios, gasto más grande, desglose, calendario y detalle. Sirve para ver cómo
+se mueve el resto sin el ruido de gastos grandes y recurrentes.
+
+- Se guarda en `localStorage`
+  (`budget-tracker-weekday-expenses:excluded-categories`), sin vencimiento, y es
+  el mismo en todas las pestañas y paneles, que se actualizan al cambiarlo.
+- Es independiente de las exclusiones del dashboard y de overspend.
+- Las categorías nuevas entran incluidas; las eliminadas dejan de contar en el
+  filtro.
+- Un aviso dice cuántos gastos quedaron fuera y por cuánto. Una transferencia se
+  avisa solo como transferencia.
+- El divisor del promedio no cambia.
+- Máximo 100 categorías, para que la consulta quepa en la dirección.
+
 ## Rutas
 
 Todas son `GET`, piden sesión y devuelven montos en centavos enteros. El contrato
@@ -28,6 +45,10 @@ completo está en `specs/006-weekday-expenses/contracts/api.md`.
 | `/api/dashboard/weekday-expenses/summary`  | `periodIds`                                                                      |
 | `/api/dashboard/weekday-expenses/calendar` | `month` (`YYYY-MM`)                                                              |
 | `/api/dashboard/weekday-expenses/items`    | `scope`, y con él `periodIds`, `weekday`, `measure`, `asOf` o `date`; y `offset` |
+
+Las tres aceptan además `excludedCategoryIds`, opcional: ids separados por coma,
+100 como máximo. `summary` y `calendar` devuelven lo apartado en
+`notices.excluded`.
 
 ## Reglas de cálculo
 

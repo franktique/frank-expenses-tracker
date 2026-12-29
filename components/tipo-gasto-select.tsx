@@ -56,6 +56,9 @@ export function TipoGastoSelect({
           <SelectItem value={TIPO_GASTO_VALUES.EVENTUAL}>
             {TIPO_GASTO_LABELS.E} (Eventual)
           </SelectItem>
+          <SelectItem value={TIPO_GASTO_VALUES.LEGAL_DEDUCTION}>
+            {TIPO_GASTO_LABELS.DL}
+          </SelectItem>
         </SelectContent>
       </Select>
     </div>

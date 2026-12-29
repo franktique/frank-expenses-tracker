@@ -104,7 +104,7 @@ const listCategories: ToolDefinition = {
     properties: {
       tipo_gasto: {
         type: 'string',
-        enum: ['F', 'V', 'SF', 'E'],
+        enum: ['F', 'V', 'SF', 'E', 'DL'],
         description: 'Filtrar por tipo de gasto.',
       },
       search: { type: 'string', description: 'Texto contenido en el nombre.' },

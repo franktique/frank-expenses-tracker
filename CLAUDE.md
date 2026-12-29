@@ -85,7 +85,7 @@ ThemeProvider → AuthProvider → ActivePeriodErrorBoundary → BudgetProvider
 The core concept is that money lives in named **funds** and every transaction names its source. `types/funds.ts` is the canonical model file (Zod schemas + constants live there too).
 
 - **Fund** — balance pool; the default is `DEFAULT_FUND_NAME = 'Disponible'`.
-- **Category** ↔ **Fund** is many-to-many via `category_fund_relationships`. Categories also carry `tipo_gasto`: `F` Fijo, `V` Variable, `SF` Semi Fijo, `E` Eventual (`TIPO_GASTO_VALUES` / `TIPO_GASTO_LABELS`, plus `TIPO_GASTO_SORT_ORDERS` driving the 3-cycle sort in `components/simulation-budget-form.tsx`). It is optional for backward compatibility — handle `undefined`.
+- **Category** ↔ **Fund** is many-to-many via `category_fund_relationships`. Categories also carry `tipo_gasto`: `F` Fijo, `V` Variable, `SF` Semi Fijo, `E` Eventual, `DL` Desc ley (`TIPO_GASTO_VALUES` / `TIPO_GASTO_LABELS`, plus `TIPO_GASTO_SORT_ORDERS` driving the 3-cycle sort in `components/simulation-budget-form.tsx`). It is optional for backward compatibility — handle `undefined`.
 - **Expense** — has `source_fund_id` and optional `destination_fund_id`; an expense with both is how a **fund transfer** is modeled.
 - **Period** — month/year budgeting window. The *active* period is **local to each client instance** (browser tab / mobile app): the client sends it as the `X-Period-Id` header and `lib/period-resolver.ts` resolves it server-side, falling back to `periods.is_open = true`, which now only means "default period for instances without a selection". Selecting a period never writes `is_open`. See `docs/feat-periodo-local.md`.
 - **Budget** — expected amount per category per period, with recurrence support (`lib/budget-recurrence-utils.ts`).

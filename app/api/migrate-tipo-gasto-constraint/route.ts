@@ -82,7 +82,7 @@ export async function GET() {
       await sql`
         ALTER TABLE categories
         ADD CONSTRAINT check_valid_tipo_gasto
-        CHECK (tipo_gasto IN ('F', 'V', 'SF', 'E'))
+        CHECK (tipo_gasto IN ('F', 'V', 'SF', 'E', 'DL'))
       `;
 
       console.log('✓ Created updated check constraint with E (Eventual)');
@@ -97,7 +97,7 @@ export async function GET() {
       details: {
         constraint_updated: 'check_valid_tipo_gasto',
         old_values: ['F', 'V', 'SF'],
-        new_values: ['F', 'V', 'SF', 'E'],
+        new_values: ['F', 'V', 'SF', 'E', 'DL'],
         description:
           'F = Fijo (Fixed), V = Variable, SF = Semi Fijo (Semi-Fixed), E = Eventual',
       },

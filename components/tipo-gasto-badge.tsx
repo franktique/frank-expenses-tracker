@@ -44,6 +44,11 @@ export function TipoGastoBadge({
       variant = 'secondary';
       className = 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200';
       break;
+    case 'DL': // Desc ley (Legal Deduction)
+      variant = 'secondary';
+      className =
+        'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
+      break;
     default:
       variant = 'outline';
   }

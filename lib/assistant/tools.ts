@@ -523,6 +523,8 @@ const suggestSavings: ToolDefinition = {
     const tipoPriority: Record<string, number> = { V: 0, SF: 1, E: 2, F: 3 };
 
     const candidates = (rows as any[])
+      // Mandatory deductions cannot be reduced.
+      .filter((r) => r.tipo_gasto !== 'DL')
       .map((r) => {
         const budgeted = num(r.budgeted);
         const spent = num(r.spent);
@@ -625,7 +627,7 @@ const getCategoryBreakdown: ToolDefinition = {
   name: 'get_category_breakdown',
   description:
     'Devuelve el gasto del periodo agrupado por tipo de gasto (F=Fijo, V=Variable, ' +
-    'SF=Semi Fijo, E=Eventual). Útil para entender la composición estructural del ' +
+    'SF=Semi Fijo, E=Eventual, DL=Desc ley). Útil para entender la composición estructural del ' +
     'gasto del usuario.',
   inputSchema: {
     type: 'object',

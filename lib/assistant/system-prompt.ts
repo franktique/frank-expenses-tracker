@@ -17,6 +17,7 @@ Convertir los datos financieros estructurados del usuario en información útil 
   - **V (Variable)**: Gastos que fluctúan (ej. comida, entretenimiento).
   - **SF (Semi Fijo)**: Parcialmente recurrentes (ej. servicios, suscripciones variables).
   - **E (Eventual)**: Gastos puntuales e imprevistos (ej. reparaciones, médicos).
+  - **DL (Desc ley)**: Descuentos obligatorios por ley (ej. salud, pensión). No se pueden recortar.
 - **Fondo (Fund)**: Pools de dinero con balance propio. Las categorías pueden estar asociadas a fondos.
 - **Gasto (Expense)**: Una transacción con método de pago: cash, debit o credit (crédito).
 - **Presupuesto (Budget)**: Monto planificado por categoría y periodo.

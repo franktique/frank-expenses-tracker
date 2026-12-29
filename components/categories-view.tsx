@@ -59,6 +59,7 @@ import {
 } from '@/components/ui/select';
 import { CreditCardSelector } from '@/components/credit-card-selector';
 import { CreditCard as CreditCardType, CREDIT_CARD_FRANCHISE_LABELS } from '@/types/credit-cards';
+import { CategoryOrderInput } from '@/components/category-order-input';
 import { CategorySubcatalogDialog } from '@/components/category-subcatalog-dialog';
 
 export function CategoriesView() {
@@ -514,6 +515,9 @@ export function CategoriesView() {
                 <TableHead>Tipo Gasto</TableHead>
                 <TableHead>Tarjeta por Defecto</TableHead>
                 <TableHead>Día por Defecto</TableHead>
+                <TableHead title="Posición en el Resumen de Presupuesto: el número menor va primero">
+                  Orden
+                </TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -553,6 +557,12 @@ export function CategoriesView() {
                         <span className="text-sm text-muted-foreground">-</span>
                       )}
                     </TableCell>
+                    <TableCell>
+                      <CategoryOrderInput
+                        category={category}
+                        onSaved={refreshData}
+                      />
+                    </TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="ghost"
@@ -590,7 +600,7 @@ export function CategoriesView() {
               {(!filteredCategories || filteredCategories.length === 0) && (
                 <TableRow>
                   <TableCell
-                    colSpan={5}
+                    colSpan={6}
                     className="py-4 text-center text-muted-foreground"
                   >
                     No hay categorías. Agrega una nueva categoría para comenzar.

@@ -1,0 +1,93 @@
+'use client';
+
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { MonthGrid } from '@/components/weekday-expenses/calendar/month-grid';
+import { LoadState } from '@/components/weekday-expenses/shared/load-state';
+import { NoticesBlock } from '@/components/weekday-expenses/shared/notices-block';
+import { useLatestFetch } from '@/hooks/use-latest-fetch';
+import { calendarUrl } from '@/lib/weekday-expenses/api-client';
+import {
+  buildMonthGrid,
+  calendarPhrase,
+} from '@/lib/weekday-expenses/calendar/grid';
+import {
+  addMonths,
+  capitalizeFirst,
+  formatMonth,
+} from '@/lib/weekday-expenses/dates';
+import {
+  otherMonthPeriodNotice,
+  transfersNotice,
+} from '@/lib/weekday-expenses/notices';
+import type { CalendarResponse, DetailRequest } from '@/types/weekday-expenses';
+
+interface CalendarViewProps {
+  month: string;
+  onMonthChange: (month: string) => void;
+  onOpenDetail: (request: DetailRequest) => void;
+}
+
+export function CalendarView({
+  month,
+  onMonthChange,
+  onOpenDetail,
+}: CalendarViewProps) {
+  const result = useLatestFetch<CalendarResponse>(calendarUrl(month));
+
+  const monthButton = (
+    label: string,
+    step: number,
+    Icon: typeof ChevronLeft
+  ) => (
+    <Button
+      variant="outline"
+      size="icon"
+      className="hover:bg-muted hover:text-foreground"
+      aria-label={label}
+      onClick={() => onMonthChange(addMonths(month, step))}
+    >
+      <Icon aria-hidden="true" />
+    </Button>
+  );
+
+  const content = () => {
+    if (result.status === 'error') {
+      return <LoadState status="error" onRetry={result.retry} />;
+    }
+    if (result.status !== 'success') return <LoadState status="loading" />;
+
+    const grid = buildMonthGrid(month, result.data.days);
+    const { transfers, otherMonthPeriod } = result.data.notices;
+    return (
+      <>
+        <p data-testid="calendar-phrase" className="font-medium">
+          {calendarPhrase(grid)}
+        </p>
+        <MonthGrid
+          grid={grid}
+          onSelectDate={(date) => onOpenDetail({ scope: 'date', date })}
+        />
+        <NoticesBlock
+          notices={[
+            transfersNotice(transfers),
+            otherMonthPeriodNotice(otherMonthPeriod),
+          ].filter((notice): notice is string => notice !== null)}
+        />
+      </>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        {monthButton('Mes anterior', -1, ChevronLeft)}
+        <h2 aria-live="polite" className="text-lg font-semibold">
+          {capitalizeFirst(formatMonth(month))}
+        </h2>
+        {monthButton('Mes siguiente', 1, ChevronRight)}
+      </div>
+      {content()}
+    </div>
+  );
+}

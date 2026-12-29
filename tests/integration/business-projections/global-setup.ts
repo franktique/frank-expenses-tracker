@@ -10,5 +10,4 @@ export default async function globalSetup(): Promise<void> {
     process.env.TEST_DATABASE_URL,
     process.env.DATABASE_URL_NEW
   );
-  process.env.DATABASE_URL_NEW = process.env.TEST_DATABASE_URL;
 }

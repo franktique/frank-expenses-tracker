@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { compareCategories } from '@/lib/category-order';
 import { resolveRequestPeriod } from '@/lib/period-resolver';
 import { DashboardData, BudgetSummaryItem } from '@/types/dashboard';
 
@@ -62,7 +63,8 @@ export async function GET(request: NextRequest) {
     }
     const [expenseSummary] = await expenseQuery;
 
-    // Get budget summary (with optional fund filtering)
+    // Get budget summary (with optional fund filtering). `sort_order` is read
+    // through to_jsonb so the query still works before its migration runs.
     let budgetQuery;
     if (fundId) {
       budgetQuery = sql`
@@ -95,6 +97,7 @@ export async function GET(request: NextRequest) {
           ce.category_id,
           ce.category_name,
           c.default_day,
+          (to_jsonb(c)->>'sort_order')::int as sort_order,
           cb.credit_budget,
           cb.cash_debit_budget,
           cb.expected_amount,
@@ -140,6 +143,7 @@ export async function GET(request: NextRequest) {
           ce.category_id,
           ce.category_name,
           c.default_day,
+          (to_jsonb(c)->>'sort_order')::int as sort_order,
           cb.credit_budget,
           cb.cash_debit_budget,
           cb.expected_amount,
@@ -157,7 +161,12 @@ export async function GET(request: NextRequest) {
         ORDER BY ce.category_name
       `;
     }
-    const budgetSummary = await budgetQuery;
+    const budgetSummary = [...(await budgetQuery)].sort((a: any, b: any) =>
+      compareCategories(
+        { name: a.category_name, sortOrder: a.sort_order },
+        { name: b.category_name, sortOrder: b.sort_order }
+      )
+    );
 
     // Count unverified expenses (created from the mobile scanner) for the KPI
     const [unverifiedSummary] = await sql`

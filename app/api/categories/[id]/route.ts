@@ -96,6 +96,7 @@ export async function PUT(
       default_day,
       recurrence_frequency,
       default_credit_card_id,
+      sort_order,
     } = validationResult.data;
 
     // Check if category exists
@@ -261,6 +262,10 @@ export async function PUT(
     if (default_credit_card_id !== undefined) {
       setClauses.push(`default_credit_card_id = $${values.length + 1}`);
       values.push(default_credit_card_id);
+    }
+    if (sort_order !== undefined) {
+      setClauses.push(`sort_order = $${values.length + 1}`);
+      values.push(sort_order);
     }
 
     // Only execute update if there are fields to update

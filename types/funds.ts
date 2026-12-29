@@ -5,6 +5,10 @@ import {
   VALID_PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
 } from './estudios';
+import {
+  MAX_CATEGORY_SORT_ORDER,
+  MIN_CATEGORY_SORT_ORDER,
+} from '@/lib/category-order';
 
 // Re-export PaymentMethod types and constants for backward compatibility
 export {
@@ -156,6 +160,7 @@ export interface Category {
   tipo_gasto?: TipoGasto; // Expense type: F (Fijo), V (Variable), SF (Semi Fijo), E (Eventual), DL (Desc ley)
   default_day?: number | null; // Preferred day of month for category expenses (1-31). When recurrence_frequency is set, this becomes the first payment day
   recurrence_frequency?: RecurrenceFrequency; // Payment frequency for this category
+  sort_order?: number; // Position in the dashboard budget summary; lower goes first
   default_credit_card_id?: string | null; // Default credit card for expenses in this category
   default_credit_card_info?: {
     // Populated in joins
@@ -221,6 +226,8 @@ export const CreateCategorySchema = z.object({
   default_credit_card_id: z.string().uuid().nullable().optional(),
 });
 
+const CATEGORY_SORT_ORDER_RANGE_MESSAGE = `El orden debe estar entre ${MIN_CATEGORY_SORT_ORDER} y ${MAX_CATEGORY_SORT_ORDER}`;
+
 // Category update schema
 export const UpdateCategorySchema = z.object({
   name: z
@@ -247,6 +254,12 @@ export const UpdateCategorySchema = z.object({
     .optional(), // Preferred day of month (1-31)
   recurrence_frequency: RecurrenceFrequencyEnum,
   default_credit_card_id: z.string().uuid().nullable().optional(),
+  sort_order: z
+    .number()
+    .int('El orden debe ser un número entero')
+    .min(MIN_CATEGORY_SORT_ORDER, CATEGORY_SORT_ORDER_RANGE_MESSAGE)
+    .max(MAX_CATEGORY_SORT_ORDER, CATEGORY_SORT_ORDER_RANGE_MESSAGE)
+    .optional(), // Lower values are listed first
 });
 
 // Category-Fund relationship schemas

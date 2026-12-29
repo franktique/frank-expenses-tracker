@@ -91,6 +91,7 @@ export function buildSummary({
   }));
   const notices: SummaryResponse['notices'] = {
     transfers: { count: 0, amountCents: 0 },
+    excluded: { count: 0, amountCents: 0 },
     outsidePeriodMonth: { count: 0, amountCents: 0 },
     outsideAverage: { count: 0, amountCents: 0 },
     outsideRowAverage: { count: 0, amountCents: 0 },
@@ -101,6 +102,10 @@ export function buildSummary({
     if (!row) continue;
     if (group.isTransfer) {
       addCounted(notices.transfers, group);
+      continue;
+    }
+    if (group.isExcluded) {
+      addCounted(notices.excluded, group);
       continue;
     }
 

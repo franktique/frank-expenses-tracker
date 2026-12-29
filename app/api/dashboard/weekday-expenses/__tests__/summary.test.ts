@@ -107,6 +107,7 @@ describe('GET /api/dashboard/weekday-expenses/summary', () => {
       ],
       notices: {
         transfers: { count: 1, amountCents: 2000000 },
+        excluded: none,
         outsidePeriodMonth: none,
         outsideAverage: none,
         outsideRowAverage: none,
@@ -114,7 +115,7 @@ describe('GET /api/dashboard/weekday-expenses/summary', () => {
     });
     expect(sentValues()).toEqual([
       [[PERIOD_ID, MISSING_ID]],
-      [[PERIOD_ID, MISSING_ID]],
+      [[], [PERIOD_ID, MISSING_ID]],
     ]);
   });
 
@@ -152,6 +153,27 @@ describe('GET /api/dashboard/weekday-expenses/summary', () => {
       errorDetails: { fields: [issue] },
     });
     expect(mockSql).not.toHaveBeenCalled();
+  });
+
+  it('reports the excluded categories instead of adding them', async () => {
+    mockSql
+      .mockResolvedValueOnce([period])
+      .mockResolvedValueOnce([{ ...groupRow, is_excluded: true }]);
+
+    const response = await get(
+      `?periodIds=${PERIOD_ID}&excludedCategoryIds=${MISSING_ID}`
+    );
+
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.notices.excluded).toEqual({ count: 2, amountCents: 12050000 });
+    expect(body.weekdays[0].total).toEqual({
+      count: 0,
+      amountCents: 0,
+      hasNegative: false,
+      largest: null,
+    });
+    expect(sentValues()[1]).toEqual([[MISSING_ID], [PERIOD_ID]]);
   });
 
   it('hides a database error', async () => {

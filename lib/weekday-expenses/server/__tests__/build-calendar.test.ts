@@ -13,6 +13,7 @@ const group = (
 ): CalendarGroup => ({
   date,
   isTransfer: false,
+  isExcluded: false,
   periodMonth: { month: 7, year: 2026 },
   count: 1,
   amountCents,
@@ -26,6 +27,7 @@ describe('buildCalendar', () => {
       days: [],
       notices: {
         transfers: { count: 0, amountCents: 0 },
+        excluded: { count: 0, amountCents: 0 },
         otherMonthPeriod: { count: 0, amountCents: 0 },
       },
     });
@@ -52,7 +54,32 @@ describe('buildCalendar', () => {
       ],
       notices: {
         transfers: { count: 1, amountCents: 900 },
+        excluded: { count: 0, amountCents: 0 },
         otherMonthPeriod: { count: 2, amountCents: 5000300 },
+      },
+    });
+  });
+});
+
+describe('buildCalendar with excluded categories', () => {
+  it('leaves them out of the dates and reports them, transfers apart', () => {
+    const result = buildCalendar('2026-08', [
+      group('2026-08-03', 100),
+      group('2026-08-03', 700, {
+        isExcluded: true,
+        count: 2,
+        periodMonth: { month: 8, year: 2026 },
+      }),
+      group('2026-08-04', 900, { isExcluded: true, isTransfer: true }),
+    ]);
+
+    expect(result).toEqual({
+      month: '2026-08',
+      days: [{ date: '2026-08-03', count: 1, amountCents: 100 }],
+      notices: {
+        transfers: { count: 1, amountCents: 900 },
+        excluded: { count: 2, amountCents: 700 },
+        otherMonthPeriod: { count: 0, amountCents: 0 },
       },
     });
   });

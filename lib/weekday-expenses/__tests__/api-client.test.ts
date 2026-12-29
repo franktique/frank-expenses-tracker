@@ -60,3 +60,27 @@ describe('itemsUrl', () => {
     );
   });
 });
+
+describe('excluded categories in the addresses', () => {
+  const ids = ['a', 'b'];
+  const base = '/api/dashboard/weekday-expenses';
+
+  it('are added only when there are any', () => {
+    expect(summaryUrl(['p'], ids)).toBe(
+      `${base}/summary?periodIds=p&excludedCategoryIds=a,b`
+    );
+    expect(summaryUrl(['p'], [])).toBe(`${base}/summary?periodIds=p`);
+    expect(calendarUrl('2026-08', ids)).toBe(
+      `${base}/calendar?month=2026-08&excludedCategoryIds=a,b`
+    );
+    expect(calendarUrl('2026-08', [])).toBe(`${base}/calendar?month=2026-08`);
+    expect(
+      itemsUrl(
+        { scope: 'date', date: '2026-08-03', excludedCategoryIds: ids },
+        100
+      )
+    ).toBe(
+      `${base}/items?scope=date&date=2026-08-03&offset=100&excludedCategoryIds=a,b`
+    );
+  });
+});

@@ -78,6 +78,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
       });
       expect(sentValues()).toEqual([
         [
+          [],
           [PERIOD_ID],
           [PERIOD_ID],
           1,
@@ -118,7 +119,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
       items: [],
       nextOffset: null,
     });
-    expect(sentValues()[0].slice(6, 9)).toEqual([
+    expect(sentValues()[0].slice(7, 10)).toEqual([
       '2026-12-28',
       '2026-12-28',
       [PERIOD_ID],
@@ -138,6 +139,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
     });
     expect(sentValues()).toEqual([
       [
+        [],
         null,
         null,
         null,
@@ -151,6 +153,18 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
         0,
       ],
     ]);
+  });
+
+  it('leaves the excluded categories out of the statement', async () => {
+    const excluded = '44444444-4444-4444-8444-444444444444';
+    mockSql.mockResolvedValueOnce(emptyPage(0, '0'));
+
+    const response = await get(
+      `?scope=date&date=2026-08-31&excludedCategoryIds=${excluded}`
+    );
+
+    expect(response.status).toBe(200);
+    expect(sentValues()[0][0]).toEqual([excluded]);
   });
 
   it('returns no items past the end', async () => {

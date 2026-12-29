@@ -40,7 +40,7 @@ describe('parseSummaryParams', () => {
       parseSummaryParams(
         query(`periodIds=${ID_A},${ID_B.toUpperCase()},${ID_A}&other=1`)
       )
-    ).toEqual(success({ periodIds: [ID_A, ID_B] }));
+    ).toEqual(success({ periodIds: [ID_A, ID_B], excludedCategoryIds: [] }));
   });
 
   it.each(['', 'periodIds='])('requires periodIds (%p)', (text) => {
@@ -62,7 +62,7 @@ describe('parseSummaryParams', () => {
     const ids = Array.from({ length: 240 }, (_, i) => uuid(i));
     expect(
       parseSummaryParams(query(`periodIds=${[...ids, ...ids].join(',')}`))
-    ).toEqual(success({ periodIds: ids }));
+    ).toEqual(success({ periodIds: ids, excludedCategoryIds: [] }));
   });
 
   it('rejects 241 distinct periods', () => {
@@ -80,7 +80,7 @@ describe('parseSummaryParams', () => {
 describe('parseCalendarParams', () => {
   it.each(['2000-01', '2026-08', '9998-12'])('accepts %s', (month) => {
     expect(parseCalendarParams(query(`month=${month}`))).toEqual(
-      success({ month })
+      success({ month, excludedCategoryIds: [] })
     );
   });
 
@@ -114,6 +114,7 @@ describe('parseItemsParams', () => {
         date: null,
         asOf: null,
         offset: 0,
+        excludedCategoryIds: [],
       })
     );
   });
@@ -130,6 +131,7 @@ describe('parseItemsParams', () => {
         date: null,
         asOf: '2028-02-29',
         offset: 200,
+        excludedCategoryIds: [],
       })
     );
   });
@@ -144,6 +146,7 @@ describe('parseItemsParams', () => {
         date: '2026-08-31',
         asOf: null,
         offset: 100,
+        excludedCategoryIds: [],
       })
     );
   });
@@ -265,5 +268,47 @@ describe('error responses', () => {
     expect(log.mock.calls).toEqual([
       ['Error loading weekday expenses:', error],
     ]);
+  });
+});
+
+describe('excludedCategoryIds', () => {
+  const parsers = [
+    ['summary', parseSummaryParams, `periodIds=${ID_A}`],
+    ['calendar', parseCalendarParams, 'month=2026-08'],
+    ['items', parseItemsParams, 'scope=date&date=2026-08-03'],
+  ] as const;
+  const issue = (code: string, message: string) =>
+    failure({ path: 'excludedCategoryIds', code, message });
+
+  describe.each(parsers)('%s', (_, parse, base) => {
+    const excludedOf = (value: string) => {
+      const parsed = parse(query(`${base}&excludedCategoryIds=${value}`));
+      return parsed.ok ? parsed.value.excludedCategoryIds : parsed;
+    };
+
+    it('takes each id once, in lower case, and may be empty', () => {
+      expect(excludedOf(`${ID_A},${ID_B.toUpperCase()},${ID_A}`)).toEqual([
+        ID_A,
+        ID_B,
+      ]);
+      expect(excludedOf('')).toEqual([]);
+    });
+
+    it('rejects a malformed list', () => {
+      expect(excludedOf(`${ID_A},nope`)).toEqual(
+        issue('INVALID_FORMAT', 'El valor no es válido')
+      );
+    });
+
+    it('accepts 100 ids and rejects 101', () => {
+      const ids = Array.from({ length: 101 }, (_, i) => uuid(i));
+
+      expect(excludedOf(ids.slice(0, 100).join(','))).toEqual(
+        ids.slice(0, 100)
+      );
+      expect(excludedOf(ids.join(','))).toEqual(
+        issue('TOO_MANY', 'Se permiten 100 categorías excluidas como máximo')
+      );
+    });
   });
 });

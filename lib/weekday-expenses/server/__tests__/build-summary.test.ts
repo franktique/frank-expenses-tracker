@@ -30,6 +30,7 @@ const group = (
   periodId,
   date,
   isTransfer: false,
+  isExcluded: false,
   count: 1,
   amountCents,
   hasNegative: amountCents < 0,
@@ -92,6 +93,7 @@ describe('buildSummary', () => {
       ],
       notices: {
         transfers: none,
+        excluded: { count: 0, amountCents: 0 },
         outsidePeriodMonth: none,
         outsideAverage: none,
         outsideRowAverage: none,
@@ -114,6 +116,7 @@ describe('buildSummary', () => {
       rows: [],
       notices: {
         transfers: none,
+        excluded: { count: 0, amountCents: 0 },
         outsidePeriodMonth: none,
         outsideAverage: none,
         outsideRowAverage: none,
@@ -165,6 +168,7 @@ describe('buildSummary', () => {
     ]);
     expect(result.notices).toEqual({
       transfers: none,
+      excluded: { count: 0, amountCents: 0 },
       outsidePeriodMonth: { count: 1, amountCents: 5000000 },
       outsideAverage: none,
       outsideRowAverage: { count: 1, amountCents: 5000000 },
@@ -236,6 +240,7 @@ describe('buildSummary', () => {
     ]);
     expect(result.notices).toEqual({
       transfers: none,
+      excluded: { count: 0, amountCents: 0 },
       outsidePeriodMonth: none,
       outsideAverage: { count: 1, amountCents: 700 },
       outsideRowAverage: { count: 1, amountCents: 700 },
@@ -306,6 +311,7 @@ describe('buildSummary', () => {
       ...buildSummary({ ...input, groups: [] }),
       notices: {
         transfers: { count: 2, amountCents: 2000000 },
+        excluded: { count: 0, amountCents: 0 },
         outsidePeriodMonth: none,
         outsideAverage: none,
         outsideRowAverage: none,
@@ -371,5 +377,36 @@ describe('buildSummary', () => {
         today: '2026-12-28',
       })
     ).toThrow(new RangeError('Amount in cents is not a safe integer'));
+  });
+});
+
+describe('buildSummary with excluded categories', () => {
+  it('answers as if they did not exist, except for the notice', () => {
+    const today = '2026-12-31';
+    const kept = [group('p-aug', '2026-08-03', 100)];
+
+    const result = buildSummary({
+      periods: [august],
+      today,
+      groups: [
+        ...kept,
+        group('p-aug', '2026-08-03', 5000, { isExcluded: true, count: 2 }),
+        group('p-aug', '2026-09-01', 300, { isExcluded: true }),
+        group('p-aug', '2026-08-04', 900, {
+          isExcluded: true,
+          isTransfer: true,
+        }),
+      ],
+    });
+
+    const without = buildSummary({ periods: [august], today, groups: kept });
+    expect(result).toEqual({
+      ...without,
+      notices: {
+        ...without.notices,
+        transfers: { count: 1, amountCents: 900 },
+        excluded: { count: 3, amountCents: 5300 },
+      },
+    });
   });
 });

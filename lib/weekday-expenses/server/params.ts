@@ -1,4 +1,7 @@
-import { MAX_PERIODS } from '@/lib/weekday-expenses/api-client';
+import {
+  MAX_EXCLUDED_CATEGORIES,
+  MAX_PERIODS,
+} from '@/lib/weekday-expenses/api-client';
 import { MAX_YEAR, MIN_YEAR } from '@/lib/weekday-expenses/dates';
 import { fieldIssue, type FieldIssue } from './api-errors';
 
@@ -13,6 +16,7 @@ export interface ItemsQuery {
   date: string | null;
   asOf: string | null;
   offset: number;
+  excludedCategoryIds: string[];
 }
 
 export const PAGE_SIZE = 100;
@@ -74,23 +78,47 @@ function readPeriodIds(
   return ids;
 }
 
+/** Optional: without it no category is left out. */
+function readExcludedCategoryIds(
+  params: URLSearchParams,
+  fields: FieldIssue[]
+): string[] {
+  const value = params.get('excludedCategoryIds');
+  if (value === null || value === '') return [];
+  const ids = Array.from(new Set(value.toLowerCase().split(',')));
+  if (!ids.every((id) => UUID.test(id))) {
+    fields.push(fieldIssue('excludedCategoryIds', 'INVALID_FORMAT'));
+  } else if (ids.length > MAX_EXCLUDED_CATEGORIES) {
+    fields.push(
+      fieldIssue(
+        'excludedCategoryIds',
+        'TOO_MANY',
+        `Se permiten ${MAX_EXCLUDED_CATEGORIES} categorías excluidas como máximo`
+      )
+    );
+  }
+  return ids;
+}
+
 const result = <T>(value: T, fields: FieldIssue[]): Parsed<T> =>
   fields.length > 0 ? { ok: false, fields } : { ok: true, value };
 
 export function parseSummaryParams(
   params: URLSearchParams
-): Parsed<{ periodIds: string[] }> {
+): Parsed<{ periodIds: string[]; excludedCategoryIds: string[] }> {
   const fields: FieldIssue[] = [];
   const periodIds = readPeriodIds(params, fields);
-  return result({ periodIds }, fields);
+  const excludedCategoryIds = readExcludedCategoryIds(params, fields);
+  return result({ periodIds, excludedCategoryIds }, fields);
 }
 
 export function parseCalendarParams(
   params: URLSearchParams
-): Parsed<{ month: string }> {
+): Parsed<{ month: string; excludedCategoryIds: string[] }> {
   const fields: FieldIssue[] = [];
   const month = read(params, 'month', isMonth, fields);
-  return result({ month }, fields);
+  const excludedCategoryIds = readExcludedCategoryIds(params, fields);
+  return result({ month, excludedCategoryIds }, fields);
 }
 
 export function parseItemsParams(params: URLSearchParams): Parsed<ItemsQuery> {
@@ -110,6 +138,7 @@ export function parseItemsParams(params: URLSearchParams): Parsed<ItemsQuery> {
     date: null,
     asOf: null,
     offset: 0,
+    excludedCategoryIds: [],
   };
 
   if (scope === 'weekday') {
@@ -133,6 +162,8 @@ export function parseItemsParams(params: URLSearchParams): Parsed<ItemsQuery> {
     reject(params, ['periodIds', 'weekday', 'measure', 'asOf'], fields);
     query.date = read(params, 'date', isDate, fields);
   }
+
+  query.excludedCategoryIds = readExcludedCategoryIds(params, fields);
 
   const offset = params.get('offset');
   if (offset !== null) {

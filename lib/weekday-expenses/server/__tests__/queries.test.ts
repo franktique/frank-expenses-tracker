@@ -29,6 +29,8 @@ function sent() {
 }
 
 const COUNTED = '(e.pending IS NULL OR e.pending = false)';
+const excluded = ['33333333-3333-4333-8333-333333333333'];
+const IS_EXCLUDED = '(e.category_id = ANY(?::uuid[]))';
 const WRITES = /\b(INSERT|UPDATE|DELETE|ALTER|CREATE|DROP|TRUNCATE)\b/i;
 
 beforeEach(() => {
@@ -64,6 +66,7 @@ describe('fetchSummaryGroups', () => {
         period_id: ids[0],
         date: '2026-08-31',
         is_transfer: false,
+        is_excluded: true,
         count: 2,
         amount_cents: '12050000',
         has_negative: true,
@@ -71,11 +74,12 @@ describe('fetchSummaryGroups', () => {
       },
     ]);
 
-    expect(await fetchSummaryGroups(ids)).toEqual([
+    expect(await fetchSummaryGroups(ids, excluded)).toEqual([
       {
         periodId: ids[0],
         date: '2026-08-31',
         isTransfer: false,
+        isExcluded: true,
         count: 2,
         amountCents: 12050000,
         hasNegative: true,
@@ -83,14 +87,15 @@ describe('fetchSummaryGroups', () => {
       },
     ]);
     const { text, values } = sent();
-    expect(values).toEqual([ids]);
+    expect(values).toEqual([excluded, ids]);
+    expect(text).toContain(`${IS_EXCLUDED} AS is_excluded`);
     expect(text).toContain(COUNTED);
     expect(text).toContain('e.period_id = ANY(?::uuid[])');
     expect(text).toContain("to_char(e.date, 'YYYY-MM-DD')");
     expect(text).toContain('(SUM(e.amount) * 100)::bigint::text');
     expect(text).toContain('ORDER BY e.amount DESC, e.id ASC');
     expect(text).toContain(
-      'GROUP BY e.period_id, e.date, (e.destination_fund_id IS NOT NULL)'
+      'GROUP BY e.period_id, e.date, (e.destination_fund_id IS NOT NULL), is_excluded'
     );
     expect(text).not.toContain('is_verified');
     expect(text).not.toMatch(WRITES);
@@ -101,7 +106,7 @@ describe('fetchSummaryGroups', () => {
       { amount_cents: '9007199254740993', count: 1, largest },
     ]);
 
-    await expect(fetchSummaryGroups(ids)).rejects.toThrow(
+    await expect(fetchSummaryGroups(ids, [])).rejects.toThrow(
       new RangeError('Amount in cents is not a safe integer')
     );
   });
@@ -113,6 +118,7 @@ describe('fetchCalendarGroups', () => {
       {
         date: '2026-12-31',
         is_transfer: true,
+        is_excluded: false,
         period_month: 0,
         period_year: 2027,
         count: 1,
@@ -120,17 +126,19 @@ describe('fetchCalendarGroups', () => {
       },
     ]);
 
-    expect(await fetchCalendarGroups('2026-12')).toEqual([
+    expect(await fetchCalendarGroups('2026-12', excluded)).toEqual([
       {
         date: '2026-12-31',
         isTransfer: true,
+        isExcluded: false,
         periodMonth: { month: 0, year: 2027 },
         count: 1,
         amountCents: 500,
       },
     ]);
     const { text, values } = sent();
-    expect(values).toEqual(['2026-12-01', '2027-01-01']);
+    expect(values).toEqual([excluded, '2026-12-01', '2027-01-01']);
+    expect(text).toContain(`${IS_EXCLUDED} AS is_excluded`);
     expect(text).toContain(COUNTED);
     expect(text).toContain('e.date >= ?::date AND e.date < ?::date');
     expect(text).not.toContain('period_id = ANY');
@@ -160,6 +168,7 @@ describe('fetchItemsPage', () => {
         date: null,
         asOf: '2026-12-28',
         offset: 100,
+        excludedCategoryIds: excluded,
       })
     ).toEqual({
       count: 101,
@@ -177,6 +186,7 @@ describe('fetchItemsPage', () => {
     });
     const { text, values } = sent();
     expect(values).toEqual([
+      excluded,
       ids,
       ids,
       5,
@@ -191,6 +201,7 @@ describe('fetchItemsPage', () => {
     ]);
     expect(text).toContain(COUNTED);
     expect(text).toContain('e.destination_fund_id IS NULL');
+    expect(text).toContain('e.category_id <> ALL(?::uuid[])');
     expect(text).toContain(
       '(?::uuid[] IS NULL OR e.period_id = ANY(?::uuid[]))'
     );
@@ -217,9 +228,11 @@ describe('fetchItemsPage', () => {
         date: '2026-08-31',
         asOf: null,
         offset: 200,
+        excludedCategoryIds: [],
       })
     ).toEqual({ count: 101, amountCents: 999, items: [] });
     expect(sent().values).toEqual([
+      [],
       null,
       null,
       null,

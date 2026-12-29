@@ -17,6 +17,7 @@ import {
   outsideAverageNotice,
   outsidePeriodMonthNotice,
   transfersNotice,
+  excludedCategoriesNotice,
 } from '@/lib/weekday-expenses/notices';
 import type {
   Measure,
@@ -182,6 +183,7 @@ export function buildWeekViewModel(
     days,
     notices: [
       transfersNotice(notices.transfers),
+      excludedCategoriesNotice(notices.excluded),
       outsidePeriodMonthNotice(notices.outsidePeriodMonth),
       measure === 'average'
         ? outsideAverageNotice(notices.outsideAverage)

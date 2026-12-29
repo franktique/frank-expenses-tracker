@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppSidebar } from '@/components/app-sidebar';
 import { TabAwareSidebar } from '@/components/tabs/tab-aware-sidebar';
@@ -22,6 +22,7 @@ import {
   itemsUrl,
   summaryUrl,
 } from '@/lib/weekday-expenses/api-client';
+import { EXCLUSION_STORAGE_KEY } from '@/lib/weekday-expenses/exclusion/storage';
 import { getTabTitle } from '@/utils/tab-utils';
 
 jest.mock('next/navigation', () => ({
@@ -43,6 +44,7 @@ const today = '2026-12-28';
 let api: FetchDouble;
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
   api = installFetchDouble();
 });
 afterEach(() => api.restore());
@@ -53,6 +55,7 @@ const renderView = (props: Partial<WeekdayExpensesViewProps> = {}) => {
     activePeriodId: august.id,
     periodsReady: true,
     today,
+    categories: [],
     ...props,
   };
   const view = render(<WeekdayExpensesView {...initial} />);
@@ -267,6 +270,95 @@ describe('WeekdayExpensesView', () => {
       screen.getByRole('heading', { name: 'Diciembre de 2026' })
     ).toBeInTheDocument();
     expect(api.calls).toEqual([calendarUrl('2026-12')]);
+  });
+});
+
+describe('WeekdayExpensesView with excluded categories', () => {
+  const rent = { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Arriendo' };
+  const food = { id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Comida' };
+  const categories = [food, rent];
+  const gone = 'aaaaaaaa-0000-4000-8000-000000000009';
+
+  const store = (ids: string[]) =>
+    window.localStorage.setItem(
+      EXCLUSION_STORAGE_KEY,
+      JSON.stringify({ version: 1, categoryIds: ids })
+    );
+  const stored = () =>
+    JSON.parse(window.localStorage.getItem(EXCLUSION_STORAGE_KEY) as string);
+
+  it('asks without the stored exclusions that still exist from the start', () => {
+    store([rent.id, gone]);
+
+    renderView({ categories });
+
+    expect(api.calls).toEqual([summaryUrl([august.id], [rent.id])]);
+    expect(
+      screen.getByRole('button', { name: '1 categoría excluida' })
+    ).toBeInTheDocument();
+  });
+
+  it('excludes, remembers it and includes everything again', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderView({ categories });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Excluir categorías' })
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Arriendo' }));
+
+    expect(stored()).toEqual({ version: 1, categoryIds: [rent.id] });
+    expect(api.calls[api.calls.length - 1]).toBe(
+      summaryUrl([august.id], [rent.id])
+    );
+
+    unmount();
+    renderView({ categories });
+    expect(api.calls[api.calls.length - 1]).toBe(
+      summaryUrl([august.id], [rent.id])
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: '1 categoría excluida' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Incluir todas' }));
+
+    expect(stored()).toEqual({ version: 1, categoryIds: [] });
+    expect(api.calls[api.calls.length - 1]).toBe(summaryUrl([august.id]));
+  });
+
+  it('applies the exclusions to the detail and the calendar', async () => {
+    store([rent.id]);
+    renderView({ categories });
+    await api.resolve(summaryUrl([august.id], [rent.id]), summaryResponse);
+
+    fireEvent.click(friday());
+
+    expect(api.calls[api.calls.length - 1]).toBe(
+      itemsUrl({ ...fridayRequest, excludedCategoryIds: [rent.id] }, 0)
+    );
+
+    fireEvent.click(radio('Calendario'));
+
+    expect(api.calls[api.calls.length - 1]).toBe(
+      calendarUrl('2026-08', [rent.id])
+    );
+  });
+
+  it('follows the exclusions chosen in another tab', () => {
+    renderView({ categories });
+
+    act(() => {
+      store([food.id]);
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: EXCLUSION_STORAGE_KEY })
+      );
+    });
+
+    expect(api.calls).toEqual([
+      summaryUrl([august.id]),
+      summaryUrl([august.id], [food.id]),
+    ]);
   });
 });
 

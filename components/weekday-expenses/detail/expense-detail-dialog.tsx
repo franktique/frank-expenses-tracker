@@ -141,6 +141,16 @@ function ItemList({
   );
 }
 
+function emptyText(request: DetailRequest): string {
+  const text =
+    request.scope === 'weekday' && request.measure === 'average'
+      ? 'No hay gastos para promediar en las fechas transcurridas'
+      : 'No hay gastos confirmados';
+  return request.excludedCategoryIds?.length
+    ? `${text} fuera de las categorías excluidas`
+    : text;
+}
+
 function DetailBody({ request }: { request: DetailRequest }) {
   const items = useExpenseItems(request);
 
@@ -153,14 +163,7 @@ function DetailBody({ request }: { request: DetailRequest }) {
       <Summary request={request} data={items.data} />
       {/* An average leaves confirmed expenses out, so an empty list there does
           not mean that there are none. */}
-      <ItemList
-        items={items}
-        emptyText={
-          request.scope === 'weekday' && request.measure === 'average'
-            ? 'No hay gastos para promediar en las fechas transcurridas'
-            : 'No hay gastos confirmados'
-        }
-      />
+      <ItemList items={items} emptyText={emptyText(request)} />
     </>
   );
 }

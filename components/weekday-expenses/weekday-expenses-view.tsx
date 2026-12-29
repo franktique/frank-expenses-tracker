@@ -3,11 +3,14 @@
 import { useState } from 'react';
 import { CalendarView } from '@/components/weekday-expenses/calendar/calendar-view';
 import { ExpenseDetailDialog } from '@/components/weekday-expenses/detail/expense-detail-dialog';
+import { CategoryExclusionSelector } from '@/components/weekday-expenses/exclusion/category-exclusion-selector';
 import { PeriodSelector } from '@/components/weekday-expenses/selection/period-selector';
 import { WeekView } from '@/components/weekday-expenses/week/week-view';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useExcludedCategories } from '@/hooks/use-excluded-categories';
 import { useWeekdayExpensesState } from '@/hooks/use-weekday-expenses-state';
 import type {
+  CategoryRef,
   DetailRequest,
   Measure,
   PeriodRef,
@@ -19,6 +22,7 @@ export interface WeekdayExpensesViewProps {
   activePeriodId: string | null;
   periodsReady: boolean;
   today: string;
+  categories: CategoryRef[];
 }
 
 const VIEWS: [View, string][] = [
@@ -72,6 +76,7 @@ export function WeekdayExpensesView({
   activePeriodId,
   periodsReady,
   today,
+  categories,
 }: WeekdayExpensesViewProps) {
   const state = useWeekdayExpensesState({
     periods,
@@ -80,16 +85,26 @@ export function WeekdayExpensesView({
     today,
   });
   const { view, measure, periodIds, month } = state;
+  const exclusion = useExcludedCategories(categories);
+  const { excludedIds } = exclusion;
+  const ready = state.ready && exclusion.ready;
 
   // A detail belongs to what was on screen when it was opened.
-  const screenKey = [view, measure, month, ...periodIds].join('|');
+  const screenKey = [view, measure, month, ...periodIds, ...excludedIds].join(
+    '|'
+  );
   const [detail, setDetail] = useState<{
     request: DetailRequest;
     screenKey: string;
   } | null>(null);
   if (detail && detail.screenKey !== screenKey) setDetail(null);
   const openDetail = (request: DetailRequest) =>
-    setDetail({ request, screenKey });
+    setDetail({
+      request: excludedIds.length
+        ? { ...request, excludedCategoryIds: excludedIds }
+        : request,
+      screenKey,
+    });
 
   const week = () => {
     if (periods.length === 0) return <p>Aún no hay periodos creados</p>;
@@ -113,6 +128,7 @@ export function WeekdayExpensesView({
         <WeekView
           periodIds={periodIds}
           measure={measure}
+          excludedCategoryIds={excludedIds}
           onOpenDetail={openDetail}
         />
       </>
@@ -134,21 +150,31 @@ export function WeekdayExpensesView({
             Gasto real confirmado, no presupuesto
           </p>
         </div>
-        {state.ready && (
-          <Switch
-            label="Vista"
-            options={VIEWS}
-            value={view}
-            onChange={state.setView}
-          />
+        {ready && (
+          <div className="flex flex-wrap items-center gap-2">
+            {categories.length > 0 && (
+              <CategoryExclusionSelector
+                categories={categories}
+                excludedIds={excludedIds}
+                onChange={exclusion.setExcludedIds}
+              />
+            )}
+            <Switch
+              label="Vista"
+              options={VIEWS}
+              value={view}
+              onChange={state.setView}
+            />
+          </div>
         )}
       </div>
-      {state.ready &&
+      {ready &&
         (view === 'week' ? (
           week()
         ) : (
           <CalendarView
             month={month}
+            excludedCategoryIds={excludedIds}
             onMonthChange={state.setMonth}
             onOpenDetail={openDetail}
           />

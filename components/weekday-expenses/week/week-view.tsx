@@ -16,13 +16,21 @@ import type {
 export interface WeekViewProps {
   periodIds: string[];
   measure: Measure;
+  excludedCategoryIds?: string[];
   onOpenDetail: (request: DetailRequest) => void;
 }
 
-export function WeekView({ periodIds, measure, onOpenDetail }: WeekViewProps) {
+export function WeekView({
+  periodIds,
+  measure,
+  excludedCategoryIds,
+  onOpenDetail,
+}: WeekViewProps) {
   const excess = periodIds.length - MAX_PERIODS;
   const summary = useLatestFetch<SummaryResponse>(
-    periodIds.length && excess <= 0 ? summaryUrl(periodIds) : null
+    periodIds.length && excess <= 0
+      ? summaryUrl(periodIds, excludedCategoryIds)
+      : null
   );
 
   if (excess > 0) {

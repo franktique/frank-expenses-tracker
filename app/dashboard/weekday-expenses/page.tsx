@@ -9,6 +9,7 @@ import { reloadPage } from './reload-page';
 
 export default function WeekdayExpensesPage() {
   const {
+    categories,
     periods,
     activePeriod,
     dataLoaded,
@@ -26,6 +27,11 @@ export default function WeekdayExpensesPage() {
         year,
       })),
     [periods]
+  );
+
+  const categoryRefs = useMemo(
+    () => (categories ?? []).map(({ id, name }) => ({ id, name })),
+    [categories]
   );
 
   // An error of another operation must not hide data that did load.
@@ -54,6 +60,7 @@ export default function WeekdayExpensesPage() {
       activePeriodId={activePeriod?.id ?? null}
       periodsReady={dataLoaded}
       today={colombiaToday(new Date())}
+      categories={categoryRefs}
     />
   );
 }

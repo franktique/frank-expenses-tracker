@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { compareCategories } from '@/lib/category-order';
+import {
+  DEFAULT_CATEGORY_SORT_ORDER,
+  compareCategories,
+} from '@/lib/category-order';
 import { resolveRequestPeriod } from '@/lib/period-resolver';
 import { DashboardData, BudgetSummaryItem } from '@/types/dashboard';
 
@@ -227,6 +230,7 @@ export async function GET(request: NextRequest) {
           category_id: item.category_id,
           category_name: item.category_name,
           default_day: item.default_day ?? null,
+          sort_order: item.sort_order ?? DEFAULT_CATEGORY_SORT_ORDER,
           credit_budget: parseFloat(item.credit_budget) || 0,
           cash_debit_budget: parseFloat(item.cash_debit_budget) || 0,
           expected_amount: parseFloat(item.expected_amount) || 0,

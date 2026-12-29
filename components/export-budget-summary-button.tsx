@@ -8,13 +8,34 @@ import { objectsToExcel, downloadExcel, ExcelColumn } from '@/lib/csv-export';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { BudgetSummaryItem, calculateBudgetTotals } from '@/types/dashboard';
-import { formatCurrency } from '@/lib/utils';
+import { getSortOrderGroups, getSubtotalLabel } from '@/lib/category-order';
 
 interface ExportBudgetSummaryButtonProps {
   budgetSummary: BudgetSummaryItem[];
   totalIncome: number;
   fundFilter?: { name: string } | null;
   periodName: string;
+}
+
+type ExportRow = Partial<BudgetSummaryItem> & { balance: number };
+
+function buildTotalsRow(
+  label: string,
+  items: BudgetSummaryItem[],
+  balance: number
+): ExportRow {
+  const totals = calculateBudgetTotals(items);
+  return {
+    category_name: label,
+    credit_budget: totals.totalCreditBudget,
+    cash_debit_budget: totals.totalCashDebitBudget,
+    total_amount: totals.totalActualAmount,
+    credit_amount: totals.totalCreditAmount,
+    debit_amount: totals.totalDebitAmount,
+    cash_amount: totals.totalCashAmount,
+    remaining: totals.totalRemaining,
+    balance,
+  };
 }
 
 export function ExportBudgetSummaryButton({
@@ -31,44 +52,27 @@ export function ExportBudgetSummaryButton({
 
     try {
       // Prepare data with running balance calculation and totals row
-      const dataWithTotals: Array<BudgetSummaryItem & { balance?: number }> =
-        [];
+      const dataWithTotals: ExportRow[] = [];
+      const subtotalGroups = getSortOrderGroups(budgetSummary);
       let runningBalance = totalIncome;
 
       // Add each item with calculated running balance
       budgetSummary.forEach((item) => {
-        const effectiveExpense = item.debit_amount + item.cash_amount;
-        runningBalance -= effectiveExpense;
+        runningBalance -= item.debit_amount + item.cash_amount;
+        dataWithTotals.push({ ...item, balance: runningBalance });
 
-        dataWithTotals.push({
-          ...item,
-          balance: runningBalance,
-        });
+        const group = subtotalGroups.get(item.category_id);
+        if (group) {
+          dataWithTotals.push(
+            buildTotalsRow(getSubtotalLabel(group), group, runningBalance)
+          );
+        }
       });
 
       if (budgetSummary.length > 0) {
-        const totals = calculateBudgetTotals(budgetSummary);
-        const finalBalance =
-          totalIncome -
-          budgetSummary.reduce(
-            (sum, item) => sum + (item.debit_amount + item.cash_amount),
-            0
-          );
-
-        // Add totals row
-        dataWithTotals.push({
-          category_id: 'TOTAL',
-          category_name: 'TOTAL',
-          credit_budget: totals.totalCreditBudget,
-          cash_debit_budget: totals.totalCashDebitBudget,
-          expected_amount: totals.totalExpectedAmount,
-          total_amount: totals.totalActualAmount,
-          credit_amount: totals.totalCreditAmount,
-          debit_amount: totals.totalDebitAmount,
-          cash_amount: totals.totalCashAmount,
-          remaining: totals.totalRemaining,
-          balance: finalBalance,
-        } as BudgetSummaryItem & { balance: number });
+        dataWithTotals.push(
+          buildTotalsRow('TOTAL', budgetSummary, runningBalance)
+        );
       }
 
       // Define columns for Excel export with currency formatting

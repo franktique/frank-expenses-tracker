@@ -3,6 +3,7 @@
 import {
   BarChart3,
   BookOpen,
+  CalendarDays,
   CalendarRange,
   Calculator,
   Columns3,
@@ -503,6 +504,18 @@ export function AppSidebar() {
               <Link href="/dashboard/period-bars">
                 <BarChart3 className="h-4 w-4" />
                 <span>Gastos por Periodo</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={isActive('/dashboard/weekday-expenses')}
+              tooltip="Gastos por día de la semana"
+            >
+              <Link href="/dashboard/weekday-expenses">
+                <CalendarDays className="h-4 w-4" />
+                <span>Gastos por día de la semana</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

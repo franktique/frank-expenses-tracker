@@ -13,6 +13,7 @@ import {
   Zap,
   BarChart3,
   Database,
+  CalendarDays,
 } from 'lucide-react';
 
 // Route configuration for tab system
@@ -133,6 +134,13 @@ export const routeConfig: Record<string, RouteConfig> = {
     path: '/dashboard/period-bars',
     title: 'Gastos por Periodo',
     icon: BarChart3,
+    isClosable: true,
+    requiresAuth: true,
+  },
+  '/dashboard/weekday-expenses': {
+    path: '/dashboard/weekday-expenses',
+    title: 'Gastos por día de la semana',
+    icon: CalendarDays,
     isClosable: true,
     requiresAuth: true,
   },

@@ -63,6 +63,18 @@ describe('PeriodBreakdown', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
+  // The floating assistant button sits in the bottom right corner.
+  it('has a trigger only as wide as its text', () => {
+    render(<PeriodBreakdown summary={summaryResponse} measure="total" />);
+    const trigger = screen.getByRole('button', {
+      name: 'Comparar por periodo',
+    });
+
+    expect(trigger).toHaveClass('inline-flex');
+    expect(trigger).not.toHaveClass('w-full');
+    expect(trigger).not.toHaveClass('justify-between');
+  });
+
   it('shows one row per period in total, without the outside line', async () => {
     await open('total');
 

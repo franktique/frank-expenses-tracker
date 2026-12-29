@@ -33,7 +33,7 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 - Lista de siete botones, uno debajo de otro en todos los anchos, con nombre, barra proporcional y monto. Total: porcentaje. Promedio: ocurrencias ("13 viernes") y nunca porcentaje; sin ocurrencias, "Sin promedio".
 - Día destacado: borde, icono y texto "Mayor gasto", más una línea: "Gasto más grande: Arriendo, $ 900.000 (62 % de lo gastado los viernes)". En promedio: "(62 % de lo promediado los viernes)".
 - Nombre accesible: repite el texto visible en su orden y añade al final lo que solo se dice. Sin destacar: "Viernes, $ 1.250.000, 32 % del total. Ver gastos"; en promedio: "Viernes, $ 96.000, 13 viernes, en promedio. Ver gastos"; sin ocurrencias: "Viernes, sin promedio. Ver gastos".
-- Día destacado: "Viernes, mayor gasto, $ 1.250.000, 32 %. Gasto más grande: Arriendo, $ 900.000 (62 % de lo gastado los viernes). 32 % del total. Ver gastos"; en promedio termina en "en promedio. Ver gastos". La línea va en el nombre, sin `aria-describedby`.
+- Día destacado: "Viernes, mayor gasto, $ 1.250.000, 32 %. Gasto más grande: Arriendo, $ 900.000 (62 % de lo gastado los viernes). 32 % del total. Ver gastos"; en promedio termina en "En promedio. Ver gastos". La línea va en el nombre, sin `aria-describedby`.
 
 ## Selector de periodos
 
@@ -44,7 +44,7 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 
 ## Desglose por periodo
 
-- Solo con dos o más periodos. `Collapsible` cerrado: "Comparar por periodo".
+- Solo con dos o más periodos. `Collapsible` cerrado: "Comparar por periodo". El botón mide lo que su texto, para que el botón flotante del asistente no lo tape.
 - Tabla con encabezados de fila y columna, dentro de una región con foco, nombre y desplazamiento horizontal propio.
 - El nombre del periodo y su día de mayor gasto van juntos en la primera columna, que queda fija. Las celdas destacadas llevan icono, no solo color.
 - Línea en promedio: "1 gasto por $ 50.000 quedó fuera de las filas porque su fecha no está en el mes de su periodo o es futura".
@@ -52,9 +52,10 @@ Si se cumplen varios casos sin día destacado, gana el primero de este orden: si
 ## Calendario
 
 - "Mes anterior" y "Mes siguiente" no salen de enero de 2000 a diciembre de 9998: en el límite quedan con `aria-disabled` y sin efecto, y un mes fuera de ese rango se muestra como el límite más cercano.
-- Tabla de 7 columnas, de lunes a domingo. Cada fecha es un botón con nombre completo: "31 de agosto de 2026, $ 50.000". También se puede abrir una fecha en cero.
+- Tabla de 7 columnas, de lunes a domingo. Cada fecha es un botón; también se puede abrir una fecha en cero.
+- Nombre accesible de cada fecha: empieza con lo visible (día y monto) y añade la fecha completa: "31 $ 50.000, 31 de agosto de 2026". Con el monto abreviado, añade además el monto completo: "31 50 k, 31 de agosto de 2026, $ 50.000". Por debajo de mil, la forma corta ya es la cifra entera y no se repite: "2 0, 2 de agosto de 2026".
 - Intensidad: `--primary` con opacidad de 0 a 0,5, proporcional al gasto. El texto usa siempre `text-foreground`.
-- Totales de columna: botón que muestra el monto completo al enfocar o pulsar; destacado con icono.
+- Totales de columna: botón que muestra el monto completo al enfocar o pulsar; destacado con icono. Nombre accesible: "$ 140.000, total de los viernes, mayor gasto"; abreviado, "140 k, total de los viernes: $ 140.000, mayor gasto".
 - Por debajo de 640 px, montos abreviados y márgenes negativos para ganar ancho; desde 640 px, abreviados solo si no caben. El total del mes se muestra completo.
 
 ## Detalle

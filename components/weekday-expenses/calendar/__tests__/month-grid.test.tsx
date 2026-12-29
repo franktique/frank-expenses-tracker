@@ -17,15 +17,61 @@ const renderGrid = () => {
 const names = (buttons: HTMLElement[]) =>
   buttons.map((button) => plain(button.getAttribute('aria-label')));
 
-const dateButtons = () => screen.getAllByRole('button', { name: / de 2026, / });
+const dateButtons = () => screen.getAllByRole('button', { name: / de 2026/ });
 
 const dateButton = (day: number) =>
   screen.getByRole('button', {
-    name: new RegExp(`^${day} de agosto de 2026, `),
+    name: new RegExp(`, ${day} de agosto de 2026`),
   });
 
 const columnButtons = () =>
-  screen.getAllByRole('button', { name: /^Total de los / });
+  screen.getAllByRole('button', { name: /, total de los / });
+
+/** Stands for the media query of the 640 px breakpoint. */
+function setViewport(wide: boolean) {
+  const listeners = new Set<() => void>();
+  const query = {
+    matches: wide,
+    addEventListener: (_: string, listener: () => void) =>
+      listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) =>
+      listeners.delete(listener),
+  };
+  const matchMedia = jest.fn(() => query);
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: matchMedia,
+  });
+  return {
+    matchMedia,
+    listeners,
+    resize(next: boolean) {
+      query.matches = next;
+      act(() => listeners.forEach((listener) => listener()));
+    },
+  };
+}
+
+afterEach(() => {
+  delete (window as { matchMedia?: unknown }).matchMedia;
+});
+
+/** What an automatic review compares: words without punctuation or case. */
+const words = (text: string | null) =>
+  plain(text)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** The text on screen of a cell, in the order it is read. */
+const onScreen = (button: HTMLElement, width: 'narrow' | 'wide') => {
+  const copy = button.cloneNode(true) as HTMLElement;
+  const other = width === 'narrow' ? 'wide' : 'narrow';
+  copy
+    .querySelectorAll(`[data-probe], [data-amount="${other}"]`)
+    .forEach((node) => node.remove());
+  return words(copy.textContent);
+};
 
 /** What a cell shows below 640 px and from 640 px. */
 const shown = (button: HTMLElement) => ({
@@ -55,7 +101,7 @@ describe('MonthGrid', () => {
     ]);
   });
 
-  it('has a button with the full date and amount for every date', () => {
+  it('names every date with what it shows, then the full date', () => {
     renderGrid();
     const amounts: Record<number, string> = {
       3: '$ 40.000',
@@ -69,7 +115,8 @@ describe('MonthGrid', () => {
     expect(names(dateButtons())).toEqual(
       Array.from(
         { length: 31 },
-        (_, i) => `${i + 1} de agosto de 2026, ${amounts[i + 1] ?? '$ 0'}`
+        (_, i) =>
+          `${i + 1} ${amounts[i + 1] ?? '$ 0'}, ${i + 1} de agosto de 2026`
       )
     );
   });
@@ -124,13 +171,13 @@ describe('MonthGrid', () => {
         icon: button.querySelector('svg') !== null,
       }))
     ).toEqual([
-      { name: 'Total de los lunes: $ 140.000, mayor gasto', icon: true },
-      { name: 'Total de los martes: $ 0', icon: false },
-      { name: 'Total de los miércoles: -$ 5.000', icon: false },
-      { name: 'Total de los jueves: $ 0', icon: false },
-      { name: 'Total de los viernes: $ 140.000, mayor gasto', icon: true },
-      { name: 'Total de los sábados: $ 0', icon: false },
-      { name: 'Total de los domingos: $ 0', icon: false },
+      { name: '$ 140.000, total de los lunes, mayor gasto', icon: true },
+      { name: '$ 0, total de los martes', icon: false },
+      { name: '-$ 5.000, total de los miércoles', icon: false },
+      { name: '$ 0, total de los jueves', icon: false },
+      { name: '$ 140.000, total de los viernes, mayor gasto', icon: true },
+      { name: '$ 0, total de los sábados', icon: false },
+      { name: '$ 0, total de los domingos', icon: false },
     ]);
   });
 
@@ -146,6 +193,83 @@ describe('MonthGrid', () => {
     expect(line()).toEqual('');
     fireEvent.click(wednesday);
     expect(line()).toEqual('Total de los miércoles: -$ 5.000');
+  });
+
+  describe('names with abbreviated amounts', () => {
+    const amounts: Record<number, [string, string]> = {
+      3: ['40 k', '$ 40.000'],
+      7: ['60 k', '$ 60.000'],
+      10: ['50 k', '$ 50.000'],
+      14: ['80 k', '$ 80.000'],
+      19: ['-5 k', '-$ 5.000'],
+      31: ['50 k', '$ 50.000'],
+    };
+    const dateNames = Array.from({ length: 31 }, (_, i) => {
+      const date = `${i + 1} de agosto de 2026`;
+      const amount = amounts[i + 1];
+      return amount
+        ? `${i + 1} ${amount[0]}, ${date}, ${amount[1]}`
+        : `${i + 1} 0, ${date}`;
+    });
+    const columnNames = [
+      '140 k, total de los lunes: $ 140.000, mayor gasto',
+      '0, total de los martes',
+      '-5 k, total de los miércoles: -$ 5.000',
+      '0, total de los jueves',
+      '140 k, total de los viernes: $ 140.000, mayor gasto',
+      '0, total de los sábados',
+      '0, total de los domingos',
+    ];
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('say the short amount and then the full one below 640 px', () => {
+      const { matchMedia } = setViewport(false);
+      renderGrid();
+
+      expect(matchMedia).toHaveBeenCalledWith('(min-width: 640px)');
+      expect(names(dateButtons())).toEqual(dateNames);
+      expect(names(columnButtons())).toEqual(columnNames);
+    });
+
+    it('do the same from 640 px when a full amount does not fit', () => {
+      setViewport(true);
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(90);
+      jest.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(80);
+      renderGrid();
+
+      expect(names(dateButtons())).toEqual(dateNames);
+      expect(names(columnButtons())).toEqual(columnNames);
+    });
+
+    it('follow the width of the window', () => {
+      const viewport = setViewport(true);
+      const { unmount } = renderGrid();
+      const name = () => plain(dateButton(14).getAttribute('aria-label'));
+
+      expect(name()).toEqual('14 $ 80.000, 14 de agosto de 2026');
+      viewport.resize(false);
+      expect(name()).toEqual('14 80 k, 14 de agosto de 2026, $ 80.000');
+
+      unmount();
+      expect(viewport.listeners.size).toEqual(0);
+    });
+
+    it.each([
+      ['narrow', false],
+      ['wide', true],
+    ] as const)('start with the text on screen, %s', (width, wide) => {
+      setViewport(wide);
+      renderGrid();
+
+      for (const button of [...dateButtons(), ...columnButtons()]) {
+        const name = words(button.getAttribute('aria-label'));
+        const visible = onScreen(button, width);
+        expect(name.slice(0, visible.length)).toEqual(visible);
+      }
+    });
   });
 
   describe('amounts', () => {

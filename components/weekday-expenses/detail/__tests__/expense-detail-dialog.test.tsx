@@ -140,6 +140,27 @@ it('names a date and says when it has no expenses', async () => {
   expect(dialog()).toHaveTextContent('No hay gastos confirmados');
 });
 
+it('says that a day in total has no expenses', async () => {
+  await open();
+  await fetchDouble.resolve(url(0), {
+    count: 0,
+    amountCents: 0,
+    items: [],
+    nextOffset: null,
+  });
+
+  expect(dialog()).toHaveAccessibleName('Lunes');
+  expect(plain(screen.getByTestId('detail-summary').textContent)).toBe(
+    '0 gastos · $ 0'
+  );
+  expect(
+    within(dialog()).getByText('No hay gastos confirmados')
+  ).toBeInTheDocument();
+  expect(dialog()).not.toHaveTextContent('No hay gastos para promediar');
+  expect(rows()).toHaveLength(0);
+  expect(screen.queryByTestId('detail-average')).not.toBeInTheDocument();
+});
+
 it('does not deny the expenses that an average leaves out', async () => {
   const request: DetailRequest = {
     ...monday,

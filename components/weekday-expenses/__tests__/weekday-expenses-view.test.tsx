@@ -192,7 +192,7 @@ describe('WeekdayExpensesView', () => {
     fireEvent.click(radio('Calendario'));
     await api.resolve(calendarUrl('2026-08'), calendarResponse);
     fireEvent.click(
-      screen.getByRole('button', { name: /^3 de agosto de 2026/ })
+      screen.getByRole('button', { name: /, 3 de agosto de 2026/ })
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
@@ -227,7 +227,7 @@ describe('WeekdayExpensesView', () => {
     fireEvent.click(radio('Calendario'));
     await api.resolve(calendarUrl('2026-08'), calendarResponse);
     const date = () =>
-      screen.getByRole('button', { name: /^3 de agosto de 2026/ });
+      screen.getByRole('button', { name: /, 3 de agosto de 2026/ });
     fireEvent.click(date());
 
     await user.keyboard('{Escape}');

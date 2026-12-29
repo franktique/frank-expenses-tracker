@@ -121,7 +121,7 @@ describe('CalendarView', () => {
     await api.resolve(url('2026-08'), calendarResponse);
 
     fireEvent.click(
-      screen.getByRole('button', { name: /^31 de agosto de 2026, / })
+      screen.getByRole('button', { name: /, 31 de agosto de 2026$/ })
     );
 
     expect(onOpenDetail.mock.calls).toEqual([

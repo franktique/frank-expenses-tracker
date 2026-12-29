@@ -24,7 +24,9 @@ export function PeriodBreakdown({ summary, measure }: PeriodBreakdownProps) {
       <CollapsibleTrigger asChild>
         <Button
           variant="outline"
-          className="group w-full justify-between hover:bg-muted hover:text-foreground"
+          // Only as wide as its text, so that the floating button in the bottom
+          // right corner cannot cover it.
+          className="group hover:bg-muted hover:text-foreground"
         >
           Comparar por periodo
           <ChevronDown

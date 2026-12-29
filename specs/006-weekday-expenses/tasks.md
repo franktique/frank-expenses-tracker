@@ -197,3 +197,8 @@ Base (T001–T014)
 | **Frente D** | T028–T032 | 5 | `lib/weekday-expenses/selection/**`; `hooks/use-weekday-expenses-state.ts` y `hooks/__tests__/use-weekday-expenses-state.test.ts`; `components/weekday-expenses/{selection,detail}/**` |
 | **Integración** | T033–T042 | 10 | `components/weekday-expenses/weekday-expenses-view.tsx` y `components/weekday-expenses/__tests__/**`; `app/dashboard/weekday-expenses/**`; `README.md`; `docs/feat-weekday-expenses.md`; `tests/integration/weekday-expenses/routes.int.test.ts`; `tests/e2e/**` (P1) |
 | **Verificación** | T043–T046 | 4 | Solo evidencia fuera del repo |
+
+## Phase 11: Convergence
+
+- [ ] T047 En `components/weekday-expenses/detail/expense-detail-dialog.tsx`, no decir "No hay gastos confirmados" cuando la medida es promedio y la lista está vacía: puede haber gastos confirmados que solo quedaron fuera del promedio (fecha futura o fuera de los meses elegidos). Usar un texto propio, por ejemplo "No hay gastos para promediar en las fechas transcurridas", y cubrirlo en `components/weekday-expenses/detail/__tests__/expense-detail-dialog.test.tsx` per FR-012 (partial)
+- [ ] T048 En `tests/integration/weekday-expenses/routes.int.test.ts`, fijar el reloj en lugar de comparar `today` con `colombiaToday(new Date())`, que falla si la medianoche de Colombia cae entre la petición y la comprobación; dejar reales los temporizadores que necesita el driver per Constitution II (partial)

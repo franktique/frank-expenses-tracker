@@ -116,27 +116,82 @@ cd budget-tracker
 npm install
 ```
 
-3. Set up environment variables
+3. Set up environment variables. The password is the only account; `123` is the local one.
 
 ```bash
-# Copy and configure your database connection
-cp .env.example .env.local
+cat > .env.local <<'ENV'
+DATABASE_URL_NEW=postgres://<user>:<password>@<host>/<database>?sslmode=require
+SESSION_SECRET=<long-random-string>
+FRANK_PWD=123
+ENV
 ```
 
-`ANTHROPIC_API_KEY` is required to use the AI Assistant. See `.env.example` for the optional `ANTHROPIC_BASE_URL`/`ANTHROPIC_MODEL` overrides to run it against an alternate Anthropic-compatible provider (e.g. Kimi K3).
+`ANTHROPIC_API_KEY` is required to use the AI Assistant. Add it to the same file, with the optional `ANTHROPIC_BASE_URL`/`ANTHROPIC_MODEL` overrides to run it against an alternate Anthropic-compatible provider (e.g. Kimi K3).
 
-4. Initialize the database
+4. Start the development server
 
 ```bash
-npm run dev
-# Navigate to /api/setup-db to initialize schema
+npm run dev   # http://localhost:3000
 ```
 
-5. Start the development server
+### Setting up an empty database
+
+With the application running, from another terminal in the repository root (needs `curl` and `psql`). Every `/api/*` route requires a session, so log in first. Each step is idempotent and the order matters.
 
 ```bash
-npm run dev
+export B=http://localhost:3000 J='Content-Type: application/json'
+export DATABASE_URL_NEW="$(sed -n 's/^DATABASE_URL_NEW=//p' .env.local)"
+curl -s -c /tmp/sesion -H "$J" -d '{"password":"123"}' $B/api/auth/login
+
+get() { echo "== $1"; curl -s -b /tmp/sesion "$B/api/$1"; echo; }
+mig() { echo "== $1"; curl -s -b /tmp/sesion -X POST "$B/api/$1"; echo; }
+db()  { psql -v ON_ERROR_STOP=1 "$DATABASE_URL_NEW" "$@"; }
+
+get setup-db
+get update-budget-schema
+mig migrate-db
+mig migrate-fondos
+db -f scripts/create-category-fund-relationships-migration.sql
+for m in expense-source-funds pending-expense credit-cards; do mig migrate-$m; done
+db -c 'ALTER TABLE credit_cards ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true'
+for m in credit-card-cutoff-day credit-card-limit events event-dates expense-details expense-verification category-credit-card; do mig migrate-$m; done
+mig migrate-payment-completions
+mig setup-settings
+for m in tipo-gasto default-day recurrence-to-categories; do get migrate-$m; done
 ```
+
+Without `psql`, run the two `db` steps in the Neon SQL editor, in the same position.
+
+The `ALTER TABLE` covers an existing gap: the application reads `credit_cards.is_active`, but no route or script of the repository creates that column.
+
+This creates what the application reads when it loads and what the dashboard needs. The tables of the other features (simulations, studies, the assistant, etc.) have their own `migrate-*` routes.
+
+### Sample data
+
+For a development database only: the expenses also move fund balances. It creates two periods of 2025 with a transfer, a pending expense and an expense dated outside the month of its period (needs `jq`). Running it again replaces what it created before.
+
+```bash
+post() { curl -s -b /tmp/sesion -H "$J" -d "$2" "$B/api/$1"; }
+drop() { # drop <route> <name ending>
+  for id in $(curl -s -b /tmp/sesion $B/api/$1 | jq -r --arg end "$2" '.[] | select(.name | endswith($end)) | .id'); do
+    curl -s -o /dev/null -b /tmp/sesion -X DELETE $B/api/$1/$id
+  done
+}
+drop periods ' 2025 (ejemplo)'
+drop categories 'Semana (ejemplo)'
+AGO=$(post periods '{"name":"Agosto 2025 (ejemplo)","month":7,"year":2025}' | jq -r .id)
+SEP=$(post periods '{"name":"Septiembre 2025 (ejemplo)","month":8,"year":2025}' | jq -r .id)
+CAT=$(post categories '{"name":"Semana (ejemplo)"}' | jq -r .id)
+FONDO=$(curl -s -b /tmp/sesion -X POST $B/api/migrate-fondos | jq -r .defaultFundId)
+gasto() { post expenses "{\"category_id\":\"$CAT\",\"period_id\":\"$1\",\"date\":\"$2\",\"amount\":$3,\"description\":\"$4\",\"payment_method\":\"debit\"$5}" | jq -r .id; }
+gasto "$AGO" 2025-08-04 40000 "Mercado"
+gasto "$AGO" 2025-08-08 60000 "Cena" ',"is_verified":false'
+gasto "$AGO" 2025-08-09 99000 "Pendiente" ',"pending":true'
+gasto "$AGO" 2025-08-11 20000 "Transferencia" ",\"destination_fund_id\":\"$FONDO\""
+gasto "$SEP" 2025-08-29 50000 "Cruza de mes"
+```
+
+Open `/dashboard/weekday-expenses` and choose both periods to see them.
 
 ## Available Scripts
 
@@ -230,6 +285,13 @@ Abre `/simular-ingresos` para ver la lista, editar y comparar. No hay semillas a
 - Spending trends and analytics
 - Quick access to common actions
 
+### Gastos por día de la semana (`/dashboard/weekday-expenses`)
+
+- Gasto real confirmado por día de la semana, de uno o varios periodos, en total o en promedio, con desglose por periodo
+- Calendario de un mes con el monto de cada fecha y el total por día de la semana
+- En teléfono se entra por la dirección: la aplicación no muestra un botón para abrir el menú
+- Detalle en [`docs/feat-weekday-expenses.md`](docs/feat-weekday-expenses.md)
+
 ### Expenses (`/gastos`)
 
 - Add and categorize expenses
@@ -290,11 +352,14 @@ Abre `/simular-ingresos` para ver la lista, editar y comparar. No hay semillas a
 
 There is no migration runner. Each schema change is exposed as a one-off, idempotent API route under `app/api/migrate-*`, with matching `.sql` and rollback scripts in `scripts/`. Some routes expose `GET`, others `POST` — check the route before calling it.
 
+Every route requires a session: log in first and send the cookie (see "Setting up an empty database" for the full sequence).
+
 ```bash
-curl -X POST http://localhost:3000/api/setup-db          # initial schema
-curl -X POST http://localhost:3000/api/migrate-fondos     # example feature migration
-curl -X POST http://localhost:3000/api/migrate-credit-card-limit  # `credit_limit` column on credit cards
-curl -X POST http://localhost:3000/api/migrate-card-statements    # statements, decisions and audit fixes tables
+curl -c /tmp/sesion -H 'Content-Type: application/json' -d '{"password":"123"}' http://localhost:3000/api/auth/login
+curl -b /tmp/sesion http://localhost:3000/api/setup-db                  # initial schema (GET)
+curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-fondos     # example feature migration
+curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-credit-card-limit  # `credit_limit` column on credit cards
+curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-card-statements    # statements, decisions and audit fixes tables
 curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-columnar-payment-split  # `payment_type` (debit/credit) on columnar plan cells
 curl -b /tmp/sesion -X POST http://localhost:3000/api/migrate-columnar-saving-withdrawals  # negative saving cells (withdrawals)
 ```

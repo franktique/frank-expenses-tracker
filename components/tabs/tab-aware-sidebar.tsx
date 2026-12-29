@@ -18,6 +18,7 @@ import {
   Zap,
   Receipt,
   Plus,
+  CalendarDays,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import {
@@ -129,6 +130,11 @@ export function TabAwareSidebar() {
       path: '/dashboard/period-bars',
       title: 'Gastos por Periodo',
       icon: BarChart3,
+    },
+    {
+      path: '/dashboard/weekday-expenses',
+      title: 'Gastos por día de la semana',
+      icon: CalendarDays,
     },
     {
       path: '/dashboard/overspend',

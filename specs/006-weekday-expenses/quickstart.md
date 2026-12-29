@@ -1,6 +1,6 @@
 # Quickstart: validar Gastos por día de la semana
 
-Contratos: [API](./contracts/api.md), [interfaz](./contracts/ui.md). Reglas: [data-model.md](./data-model.md). Nada de esto se ha ejecutado todavía.
+Contratos: [API](./contracts/api.md), [interfaz](./contracts/ui.md). Reglas: [data-model.md](./data-model.md). Confirmados contra la base local: la preparación de §1 y los datos de §2; el resto no se ha ejecutado todavía.
 
 ## 1. Preparar
 
@@ -30,15 +30,21 @@ export B=http://localhost:3000 J='Content-Type: application/json'
 curl -s -c /tmp/sesion -H "$J" -d '{"password":"123"}' $B/api/auth/login
 ```
 
-Si la base está vacía, crea el esquema. `category_fund_relationships` no tiene endpoint: su script se ejecuta con `psql` en el contenedor. Este orden sale de leer las rutas y hay que confirmarlo la primera vez:
+Si la base está vacía, crea el esquema con la aplicación arrancada (secuencia confirmada desde una base vacía; en la base local la ejecuta `schema.sh`, ver su README). Dos pasos no tienen endpoint y se ejecutan con `psql` en el contenedor:
 
 ```bash
 get()  { echo "== $1"; curl -s -b /tmp/sesion "$B/api/$1"; echo; }
 mig()  { echo "== $1"; curl -s -b /tmp/sesion -X POST "$B/api/$1"; echo; }
+db()   { docker exec -i weekday-expenses-db psql -v ON_ERROR_STOP=1 -U weekday -d weekday_test "$@"; }
 get setup-db
+get update-budget-schema
+mig migrate-db
 mig migrate-fondos
-# Ahora ejecuta scripts/create-category-fund-relationships-migration.sql con psql en el contenedor
-for m in expense-source-funds pending-expense credit-cards events expense-details expense-verification category-credit-card; do mig migrate-$m; done
+db < scripts/create-category-fund-relationships-migration.sql
+for m in expense-source-funds pending-expense credit-cards; do mig migrate-$m; done
+db -c 'ALTER TABLE credit_cards ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true'
+for m in credit-card-cutoff-day credit-card-limit events event-dates expense-details expense-verification category-credit-card; do mig migrate-$m; done
+mig setup-settings
 for m in tipo-gasto default-day recurrence-to-categories; do get migrate-$m; done
 ```
 

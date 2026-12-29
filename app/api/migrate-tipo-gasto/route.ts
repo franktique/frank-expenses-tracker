@@ -69,7 +69,7 @@ export async function GET() {
       await sql`
         ALTER TABLE categories
         ADD CONSTRAINT check_valid_tipo_gasto
-        CHECK (tipo_gasto IN ('F', 'V', 'SF', 'E'))
+        CHECK (tipo_gasto IN ('F', 'V', 'SF', 'E', 'DL'))
       `;
       console.log('✓ Added check constraint for tipo_gasto values');
     } catch (constraintError) {
@@ -84,7 +84,7 @@ export async function GET() {
         column_added: 'tipo_gasto',
         type: 'VARCHAR(2)',
         default: 'F (Fijo)',
-        valid_values: ['F', 'V', 'SF', 'E'],
+        valid_values: ['F', 'V', 'SF', 'E', 'DL'],
         description:
           'F = Fijo (Fixed), V = Variable, SF = Semi Fijo (Semi-Fixed), E = Eventual',
         note: "All existing categories have been set to 'F' (Fijo) as the default expense type",

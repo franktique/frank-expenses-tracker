@@ -12,15 +12,17 @@ describe('Tipo Gasto Types and Validation', () => {
       expect(TIPO_GASTO_VALUES.VARIABLE).toBe('V');
       expect(TIPO_GASTO_VALUES.SEMI_FIJO).toBe('SF');
       expect(TIPO_GASTO_VALUES.EVENTUAL).toBe('E');
+      expect(TIPO_GASTO_VALUES.LEGAL_DEDUCTION).toBe('DL');
     });
 
-    it('should have exactly 4 expense type values', () => {
+    it('should have exactly 5 expense type values', () => {
       const values = Object.values(TIPO_GASTO_VALUES);
-      expect(values).toHaveLength(4);
+      expect(values).toHaveLength(5);
       expect(values).toContain('F');
       expect(values).toContain('V');
       expect(values).toContain('SF');
       expect(values).toContain('E');
+      expect(values).toContain('DL');
     });
   });
 
@@ -29,6 +31,8 @@ describe('Tipo Gasto Types and Validation', () => {
       expect(TIPO_GASTO_LABELS.F).toBe('Fijo');
       expect(TIPO_GASTO_LABELS.V).toBe('Variable');
       expect(TIPO_GASTO_LABELS.SF).toBe('Semi Fijo');
+      expect(TIPO_GASTO_LABELS.E).toBe('Eventual');
+      expect(TIPO_GASTO_LABELS.DL).toBe('Desc ley');
     });
 
     it('should have labels for all expense types', () => {
@@ -167,8 +171,14 @@ describe('Tipo Gasto Types and Validation', () => {
       expect(result.success).toBe(true);
     });
 
-    it('should handle all four expense types in different requests', () => {
-      const tipos: Array<'F' | 'V' | 'SF' | 'E'> = ['F', 'V', 'SF', 'E'];
+    it('should handle all five expense types in different requests', () => {
+      const tipos: Array<'F' | 'V' | 'SF' | 'E' | 'DL'> = [
+        'F',
+        'V',
+        'SF',
+        'E',
+        'DL',
+      ];
 
       tipos.forEach((tipo) => {
         const data = {

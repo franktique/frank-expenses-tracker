@@ -56,4 +56,5 @@ export const TIPO_GASTO_LABELS: Record<string, string> = {
   V: 'Variable',
   SF: 'Semi Fijo',
   E: 'Eventual',
+  DL: 'Desc ley',
 };

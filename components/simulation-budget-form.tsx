@@ -1417,16 +1417,16 @@ export function SimulationBudgetForm({
 
   // Helper function to get numeric sort value for tipo_gasto based on current sort state
   const getTipoGastoSortValue = (tipoGasto: TipoGasto | undefined): number => {
-    if (!tipoGasto) return 5; // Put undefined values at the end
+    if (!tipoGasto) return 6; // Put undefined values at the end
 
     if (tipoGastoSortState === 1) {
-      // State 1: Fijo → Semi-Fijo → Variable → Eventual
-      return (TIPO_GASTO_SORT_ORDERS.STATE_1[tipoGasto] as number) || 5;
+      // State 1: Fijo → Semi-Fijo → Variable → Eventual → Desc ley
+      return (TIPO_GASTO_SORT_ORDERS.STATE_1[tipoGasto] as number) || 6;
     } else if (tipoGastoSortState === 2) {
-      // State 2: Variable → Semi-Fijo → Fijo → Eventual
-      return (TIPO_GASTO_SORT_ORDERS.STATE_2[tipoGasto] as number) || 5;
+      // State 2: Variable → Semi-Fijo → Fijo → Eventual → Desc ley
+      return (TIPO_GASTO_SORT_ORDERS.STATE_2[tipoGasto] as number) || 6;
     }
-    return 5; // Default for state 0 (no custom sort)
+    return 6; // Default for state 0 (no custom sort)
   };
 
   // Get sorted categories based on current sort settings
@@ -2508,9 +2508,9 @@ export function SimulationBudgetForm({
                       onClick={() => handleSortClick('tipo_gasto')}
                       title={
                         tipoGastoSortState === 0
-                          ? 'Click para ordenar: Fijo → Semi-Fijo → Variable → Eventual'
+                          ? 'Click para ordenar: Fijo → Semi-Fijo → Variable → Eventual → Desc ley'
                           : tipoGastoSortState === 1
-                            ? 'Click para ordenar: Variable → Semi-Fijo → Fijo → Eventual'
+                            ? 'Click para ordenar: Variable → Semi-Fijo → Fijo → Eventual → Desc ley'
                             : 'Click para resetear orden'
                       }
                     >

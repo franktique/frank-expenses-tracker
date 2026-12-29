@@ -91,6 +91,7 @@ export const TIPO_GASTO_VALUES = {
   VARIABLE: 'V',
   SEMI_FIJO: 'SF',
   EVENTUAL: 'E',
+  LEGAL_DEDUCTION: 'DL',
 } as const;
 
 export const TIPO_GASTO_LABELS = {
@@ -98,6 +99,7 @@ export const TIPO_GASTO_LABELS = {
   V: 'Variable',
   SF: 'Semi Fijo',
   E: 'Eventual',
+  DL: 'Desc ley',
 } as const;
 
 export type TipoGasto =
@@ -105,19 +107,21 @@ export type TipoGasto =
 
 // Tipo Gasto sort order definitions for custom 3-cycle sorting
 export const TIPO_GASTO_SORT_ORDERS = {
-  // State 1: Fijo → Semi-Fijo → Variable → Eventual
+  // State 1: Fijo → Semi-Fijo → Variable → Eventual → Desc ley
   STATE_1: {
     F: 1, // Fijo
     SF: 2, // Semi-Fijo
     V: 3, // Variable
     E: 4, // Eventual
+    DL: 5, // Desc ley
   } as const,
-  // State 2: Variable → Semi-Fijo → Fijo → Eventual
+  // State 2: Variable → Semi-Fijo → Fijo → Eventual → Desc ley
   STATE_2: {
     V: 1, // Variable
     SF: 2, // Semi-Fijo
     F: 3, // Fijo
     E: 4, // Eventual
+    DL: 5, // Desc ley
   } as const,
 } as const;
 
@@ -149,7 +153,7 @@ export interface Category {
   fund_id?: string;
   fund_name?: string; // Populated in joins
   associated_funds?: Fund[]; // New field for multiple fund relationships
-  tipo_gasto?: TipoGasto; // Expense type: F (Fijo), V (Variable), SF (Semi Fijo)
+  tipo_gasto?: TipoGasto; // Expense type: F (Fijo), V (Variable), SF (Semi Fijo), E (Eventual), DL (Desc ley)
   default_day?: number | null; // Preferred day of month for category expenses (1-31). When recurrence_frequency is set, this becomes the first payment day
   recurrence_frequency?: RecurrenceFrequency; // Payment frequency for this category
   default_credit_card_id?: string | null; // Default credit card for expenses in this category
@@ -180,10 +184,10 @@ export const CategorySchema = z.object({
   fund_id: z.string().uuid().optional(),
   fund_name: z.string().optional(),
   tipo_gasto: z
-    .enum(['F', 'V', 'SF', 'E'], {
+    .enum(['F', 'V', 'SF', 'E', 'DL'], {
       errorMap: () => ({
         message:
-          'El tipo de gasto debe ser F (Fijo), V (Variable), SF (Semi Fijo) o E (Eventual)',
+          'El tipo de gasto debe ser F (Fijo), V (Variable), SF (Semi Fijo), E (Eventual) o DL (Desc ley)',
       }),
     })
     .optional(),
@@ -199,10 +203,10 @@ export const CreateCategorySchema = z.object({
   fund_id: z.string().uuid().optional(),
   fund_ids: z.array(z.string().uuid()).optional(), // New field for multiple fund relationships
   tipo_gasto: z
-    .enum(['F', 'V', 'SF', 'E'], {
+    .enum(['F', 'V', 'SF', 'E', 'DL'], {
       errorMap: () => ({
         message:
-          'El tipo de gasto debe ser F (Fijo), V (Variable), SF (Semi Fijo) o E (Eventual)',
+          'El tipo de gasto debe ser F (Fijo), V (Variable), SF (Semi Fijo), E (Eventual) o DL (Desc ley)',
       }),
     })
     .optional(),
@@ -227,10 +231,10 @@ export const UpdateCategorySchema = z.object({
   fund_id: z.string().uuid().optional(),
   fund_ids: z.array(z.string().uuid()).optional(), // New field for multiple fund relationships
   tipo_gasto: z
-    .enum(['F', 'V', 'SF', 'E'], {
+    .enum(['F', 'V', 'SF', 'E', 'DL'], {
       errorMap: () => ({
         message:
-          'El tipo de gasto debe ser F (Fijo), V (Variable), SF (Semi Fijo) o E (Eventual)',
+          'El tipo de gasto debe ser F (Fijo), V (Variable), SF (Semi Fijo), E (Eventual) o DL (Desc ley)',
       }),
     })
     .optional(),

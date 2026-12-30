@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { LoadState } from '@/components/weekday-expenses/shared/load-state';
@@ -22,7 +22,11 @@ import {
   centsToPesos,
   formatPesos,
 } from '@/lib/weekday-expenses/money';
-import type { DetailRequest, ItemsResponse } from '@/types/weekday-expenses';
+import type {
+  CategoryTotal,
+  DetailRequest,
+  ItemsResponse,
+} from '@/types/weekday-expenses';
 import { useExpenseItems, type ExpenseItems } from './use-expense-items';
 
 interface ExpenseDetailDialogProps {
@@ -35,6 +39,9 @@ const HOVER = 'hover:bg-muted hover:text-foreground';
 const PAGE_SIZE = 100;
 
 const money = (cents: number) => formatPesos(centsToPesos(cents));
+
+const countText = (count: number) =>
+  `${count} ${count === 1 ? 'gasto' : 'gastos'}`;
 
 function Summary({
   request,
@@ -56,8 +63,7 @@ function Summary({
   return (
     <div>
       <p data-testid="detail-summary" className="font-medium">
-        {data.count} {data.count === 1 ? 'gasto' : 'gastos'} ·{' '}
-        {money(data.amountCents)}
+        {countText(data.count)} · {money(data.amountCents)}
       </p>
       {average && (
         <p data-testid="detail-average" className="text-sm">
@@ -141,6 +147,26 @@ function ItemList({
   );
 }
 
+function CategoryList({ categories }: { categories: CategoryTotal[] }) {
+  return (
+    <ul aria-label="Totales por categoría" className="divide-y">
+      {categories.map((category) => (
+        <li key={category.categoryId} className="py-2">
+          <div className="flex justify-between gap-3">
+            <span className="min-w-0 break-words">{category.categoryName}</span>
+            <span className="shrink-0 font-medium">
+              {money(category.amountCents)}
+            </span>
+          </div>
+          <span className="text-sm text-muted-foreground">
+            {countText(category.count)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function emptyText(request: DetailRequest): string {
   const text =
     request.scope === 'weekday' && request.measure === 'average'
@@ -153,6 +179,7 @@ function emptyText(request: DetailRequest): string {
 
 function DetailBody({ request }: { request: DetailRequest }) {
   const items = useExpenseItems(request);
+  const [grouped, setGrouped] = useState(false);
 
   if (items.status === 'loading') return <LoadState status="loading" />;
   if (items.status === 'error') {
@@ -161,9 +188,23 @@ function DetailBody({ request }: { request: DetailRequest }) {
   return (
     <>
       <Summary request={request} data={items.data} />
-      {/* An average leaves confirmed expenses out, so an empty list there does
-          not mean that there are none. */}
-      <ItemList items={items} emptyText={emptyText(request)} />
+      {items.data.count > 0 && (
+        <Button
+          variant="outline"
+          size="sm"
+          className={`self-start ${HOVER}`}
+          onClick={() => setGrouped(!grouped)}
+        >
+          {grouped ? 'Ver detalle' : 'Agrupar por categoría'}
+        </Button>
+      )}
+      {grouped && items.data.count > 0 ? (
+        <CategoryList categories={items.data.categories} />
+      ) : (
+        // An average leaves confirmed expenses out, so an empty list there
+        // does not mean that there are none.
+        <ItemList items={items} emptyText={emptyText(request)} />
+      )}
     </>
   );
 }

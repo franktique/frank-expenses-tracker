@@ -7,6 +7,7 @@ import { GET as itemsRoute } from '@/app/api/dashboard/weekday-expenses/items/ro
 import { GET as summaryRoute } from '@/app/api/dashboard/weekday-expenses/summary/route';
 import { daysOfMonth, weekdayOf } from '@/lib/weekday-expenses/dates';
 import type {
+  CategoryTotal,
   ExpenseItem,
   ItemsResponse,
   PeriodRef,
@@ -97,6 +98,7 @@ describe('weekday expenses routes against the database', () => {
   let year: number;
   let january: PeriodRef;
   let february: PeriodRef;
+  let categoryId: string;
   let categoryName: string;
   // The expenses the reads must count, leave out or set apart.
   let dates: Record<
@@ -110,6 +112,7 @@ describe('weekday expenses routes against the database', () => {
     january = await createPeriod('enero', 0, year);
     february = await createPeriod('febrero', 1, year);
     const category = await createCategory('hogar');
+    categoryId = category.id;
     categoryName = category.name;
     const [{ id: fundId }] = await readRows<{ id: string }>(
       sql`SELECT id FROM funds WHERE name = 'Disponible'`
@@ -307,6 +310,10 @@ describe('weekday expenses routes against the database', () => {
     amountCents,
   });
 
+  const totals = (count: number, amountCents: number): CategoryTotal[] => [
+    { categoryId, categoryName, count, amountCents },
+  ];
+
   it('lists a weekday with the figures of the summary', async () => {
     const detail = await items(
       `scope=weekday&periodIds=${january.id},${february.id}&weekday=1&measure=total`
@@ -315,6 +322,7 @@ describe('weekday expenses routes against the database', () => {
     expect(detail).toEqual({
       count: 2,
       amountCents: 20089,
+      categories: totals(2, 20089),
       items: [
         item(ids.rent, dates.nextMonday, january, 'Arriendo', 10049),
         item(ids.market, dates.monday, january, 'Mercado', 10040),
@@ -327,11 +335,12 @@ describe('weekday expenses routes against the database', () => {
     expect(await items(`scope=date&date=${dates.tuesday}`)).toEqual({
       count: 1,
       amountCents: 6000000,
+      categories: totals(1, 6000000),
       items: [item(ids.dinner, dates.tuesday, january, 'Cena', 6000000)],
       nextOffset: null,
     });
     expect(await items(`scope=date&date=${plusDays(dates.monday, 3)}`)).toEqual(
-      { count: 0, amountCents: 0, items: [], nextOffset: null }
+      { count: 0, amountCents: 0, categories: [], items: [], nextOffset: null }
     );
   });
 
@@ -341,17 +350,25 @@ describe('weekday expenses routes against the database', () => {
         `scope=weekday&periodIds=${january.id},${february.id}` +
           `&weekday=${weekday}&measure=average&asOf=${asOf}`
       );
-    const nothing = { count: 0, amountCents: 0, items: [], nextOffset: null };
+    const nothing = {
+      count: 0,
+      amountCents: 0,
+      categories: [],
+      items: [],
+      nextOffset: null,
+    };
 
     expect(await average(1, dates.monday)).toEqual({
       count: 1,
       amountCents: 10040,
+      categories: totals(1, 10040),
       items: [item(ids.market, dates.monday, january, 'Mercado', 10040)],
       nextOffset: null,
     });
     expect(await average(5, `${year}-12-31`)).toEqual({
       count: 1,
       amountCents: 5000000,
+      categories: totals(1, 5000000),
       items: [item(ids.lunch, dates.friday, february, 'Almuerzo', 5000000)],
       nextOffset: null,
     });
@@ -362,9 +379,6 @@ describe('weekday expenses routes against the database', () => {
 
   it('leaves the excluded categories out of every figure', async () => {
     const chosen = `periodIds=${january.id},${february.id}`;
-    const [{ category_id: categoryId }] = await readRows<{
-      category_id: string;
-    }>(sql`SELECT category_id FROM expenses WHERE id = ${ids.rent}`);
     const excluded = `excludedCategoryIds=${categoryId}`;
     const none = { count: 0, amountCents: 0 };
 
@@ -395,7 +409,7 @@ describe('weekday expenses routes against the database', () => {
 
     expect(
       await items(`scope=weekday&${chosen}&weekday=1&measure=total&${excluded}`)
-    ).toEqual({ ...none, items: [], nextOffset: null });
+    ).toEqual({ ...none, categories: [], items: [], nextOffset: null });
   });
 
   it('pages 250 expenses without repeating or missing any', async () => {
@@ -426,8 +440,8 @@ describe('weekday expenses routes against the database', () => {
     }
     const ordered = [...created].sort(
       (a, b) =>
-        b.amountCents - a.amountCents ||
         b.date.localeCompare(a.date) ||
+        b.amountCents - a.amountCents ||
         (a.id < b.id ? -1 : 1)
     );
     const amountCents = created.reduce((sum, e) => sum + e.amountCents, 0);
@@ -438,6 +452,14 @@ describe('weekday expenses routes against the database', () => {
     const expected = (offset: number, nextOffset: number | null) => ({
       count: 250,
       amountCents,
+      categories: [
+        {
+          categoryId: category.id,
+          categoryName: category.name,
+          count: 250,
+          amountCents,
+        },
+      ],
       items: ordered.slice(offset, offset + 100),
       nextOffset,
     });
@@ -446,16 +468,20 @@ describe('weekday expenses routes against the database', () => {
     expect(await page(100)).toEqual(expected(100, 200));
     expect(await page(200)).toEqual(expected(200, null));
     expect(await page(300)).toEqual(expected(300, null));
+    // The summary breaks a tie in amount by id alone, whatever the date.
+    const [top] = [...created].sort(
+      (a, b) => b.amountCents - a.amountCents || (a.id < b.id ? -1 : 1)
+    );
     expect((await summary([june.id])).weekdays[0].total).toEqual({
       count: 250,
       amountCents,
       hasNegative: false,
       largest: {
-        id: ordered[0].id,
-        date: ordered[0].date,
-        description: ordered[0].description,
+        id: top.id,
+        date: top.date,
+        description: top.description,
         categoryName: category.name,
-        amountCents: ordered[0].amountCents,
+        amountCents: top.amountCents,
       },
     });
   });

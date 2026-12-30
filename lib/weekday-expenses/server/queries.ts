@@ -1,6 +1,7 @@
 import { sql } from '@/lib/db';
 import { addMonths } from '@/lib/weekday-expenses/dates';
 import type {
+  CategoryTotal,
   CountedAmount,
   ExpenseItem,
   LargestExpense,
@@ -27,7 +28,10 @@ export interface CalendarGroup extends CountedAmount {
   periodMonth: Pick<PeriodRef, 'month' | 'year'>;
 }
 
-export type ItemsPage = CountedAmount & { items: ExpenseItem[] };
+export type ItemsPage = CountedAmount & {
+  categories: CategoryTotal[];
+  items: ExpenseItem[];
+};
 
 // An expense is counted when it is confirmed; with a destination fund it is a
 // transfer between funds instead of spending.
@@ -131,6 +135,7 @@ export async function fetchItemsPage({
 }: ItemsQuery): Promise<ItemsPage> {
   // The totals are joined to the page so that they survive an empty one.
   // With asOf, only dates of the months of the periods, up to that day.
+  // The categories go in the first row only, not repeated in the whole page.
   const rows = await sql`
     WITH matching AS (
       SELECT e.id, e.date, e.amount, e.description, e.period_id, e.category_id
@@ -155,14 +160,38 @@ export async function fetchItemsPage({
         COALESCE((SUM(amount) * 100)::bigint, 0)::text AS total_cents
       FROM matching
     ),
+    by_category AS (
+      SELECT
+        m.category_id,
+        c.name,
+        COUNT(*)::int AS count,
+        SUM(m.amount) AS amount
+      FROM matching m
+      JOIN categories c ON c.id = m.category_id
+      GROUP BY m.category_id, c.name
+    ),
     page AS (
       SELECT * FROM matching
-      ORDER BY amount DESC, date DESC, id ASC
+      ORDER BY date DESC, amount DESC, id ASC
       LIMIT ${PAGE_SIZE} OFFSET ${offset}
     )
     SELECT
       t.total_count,
       t.total_cents,
+      CASE WHEN ROW_NUMBER() OVER (
+        ORDER BY page.date DESC, page.amount DESC, page.id ASC
+      ) = 1 THEN (
+        SELECT COALESCE(json_agg(
+          json_build_object(
+            'categoryId', b.category_id,
+            'categoryName', b.name,
+            'count', b.count,
+            'amountCents', (b.amount * 100)::bigint::text
+          )
+          ORDER BY b.amount DESC, b.name ASC, b.category_id ASC
+        ), '[]'::json)
+        FROM by_category b
+      ) END AS categories,
       page.id,
       to_char(page.date, 'YYYY-MM-DD') AS date,
       p.name AS period_name,
@@ -173,12 +202,16 @@ export async function fetchItemsPage({
     LEFT JOIN page ON true
     LEFT JOIN periods p ON p.id = page.period_id
     LEFT JOIN categories c ON c.id = page.category_id
-    ORDER BY page.amount DESC, page.date DESC, page.id ASC
+    ORDER BY page.date DESC, page.amount DESC, page.id ASC
   `;
 
   return {
     count: rows[0].total_count,
     amountCents: parseCents(rows[0].total_cents),
+    categories: rows[0].categories.map((category: any) => ({
+      ...category,
+      amountCents: parseCents(category.amountCents),
+    })),
     items: rows
       .filter((row: any) => row.id !== null)
       .map((row: any) => ({

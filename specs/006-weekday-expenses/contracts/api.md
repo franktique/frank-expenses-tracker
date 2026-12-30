@@ -78,6 +78,9 @@ Un parámetro de esta tabla que no corresponde al `scope` o a la medida es un er
 {
   "count": 250,
   "amountCents": 981230050,
+  "categories": [
+    { "categoryId": "…", "categoryName": "Hogar", "count": 250, "amountCents": 981230050 }
+  ],
   "items": [
     {
       "id": "…", "date": "2026-08-31", "periodName": "Septiembre 2026",
@@ -88,7 +91,7 @@ Un parámetro de esta tabla que no corresponde al `scope` o a la medida es un er
 }
 ```
 
-Hasta 100 elementos por `amount DESC, date DESC, id ASC`. `count` y `amountCents` son de todos los gastos. `nextOffset` es `null` en la última página. Un `offset` mayor que `count` devuelve `items: []`.
+Hasta 100 elementos por `date DESC, amount DESC, id ASC`. `count`, `amountCents` y `categories` son de todos los gastos, no solo de la página. `categories` va de mayor a menor monto. `nextOffset` es `null` en la última página. Un `offset` mayor que `count` devuelve `items: []`.
 
 ## Errores
 

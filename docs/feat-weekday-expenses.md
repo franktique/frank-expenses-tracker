@@ -15,8 +15,11 @@ periodo.
 semana. Es por fecha del gasto, sea cual sea su periodo, y no usa la selección
 de periodos ni el promedio.
 
-En las dos vistas, un día o una fecha abren la lista de sus gastos, de mayor a
-menor, de 100 en 100.
+En las dos vistas, un día o una fecha abren la lista de sus gastos, del más
+reciente al más antiguo y, en la misma fecha, de mayor a menor monto, de 100 en
+100. "Agrupar por categoría" cambia la lista por el total y el número de gastos
+de cada categoría, de mayor a menor, y "Ver detalle" vuelve a ella. Los totales
+cuentan todos los gastos, aunque la lista no se haya cargado entera.
 
 ## Excluir categorías
 

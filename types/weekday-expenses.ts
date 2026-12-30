@@ -66,7 +66,13 @@ export interface ExpenseItem {
   description: string;
   amountCents: number;
 }
+export interface CategoryTotal extends CountedAmount {
+  categoryId: string;
+  categoryName: string;
+}
 export interface ItemsResponse extends CountedAmount {
+  /** Totals of every expense of the detail, not only those of the page. */
+  categories: CategoryTotal[];
   items: ExpenseItem[];
   nextOffset: number | null;
 }

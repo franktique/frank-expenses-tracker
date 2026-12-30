@@ -150,6 +150,14 @@ describe('fetchItemsPage', () => {
   const row = (id: string | null) => ({
     total_count: 101,
     total_cents: '999',
+    categories: [
+      {
+        categoryId: '66666666-6666-4666-8666-666666666666',
+        categoryName: 'Hogar',
+        count: 101,
+        amountCents: '999',
+      },
+    ],
     id,
     date: '2026-08-31',
     period_name: 'Septiembre 2026',
@@ -173,6 +181,14 @@ describe('fetchItemsPage', () => {
     ).toEqual({
       count: 101,
       amountCents: 999,
+      categories: [
+        {
+          categoryId: '66666666-6666-4666-8666-666666666666',
+          categoryName: 'Hogar',
+          count: 101,
+          amountCents: 999,
+        },
+      ],
       items: [
         {
           id: 'e1',
@@ -212,7 +228,11 @@ describe('fetchItemsPage', () => {
     expect(text).toContain('?::date IS NULL OR (e.date <= ?::date');
     expect(text).toContain('make_date(m.year, m.month + 1, 1)');
     expect(text).toContain(
-      'ORDER BY amount DESC, date DESC, id ASC LIMIT ? OFFSET ?'
+      'ORDER BY date DESC, amount DESC, id ASC LIMIT ? OFFSET ?'
+    );
+    expect(text).toContain('GROUP BY m.category_id, c.name');
+    expect(text).toMatch(
+      /ORDER BY page\.date DESC, page\.amount DESC, page\.id ASC$/
     );
     expect(text.match(/FROM expenses/g)).toEqual(['FROM expenses']);
     expect(text).not.toMatch(WRITES);
@@ -230,7 +250,19 @@ describe('fetchItemsPage', () => {
         offset: 200,
         excludedCategoryIds: [],
       })
-    ).toEqual({ count: 101, amountCents: 999, items: [] });
+    ).toEqual({
+      count: 101,
+      amountCents: 999,
+      categories: [
+        {
+          categoryId: '66666666-6666-4666-8666-666666666666',
+          categoryName: 'Hogar',
+          count: 101,
+          amountCents: 999,
+        },
+      ],
+      items: [],
+    });
     expect(sent().values).toEqual([
       [],
       null,

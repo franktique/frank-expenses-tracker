@@ -180,13 +180,13 @@ const mondays = [
   '2026-08-03',
 ];
 
-// 250 Monday expenses in `amount DESC, date DESC, id ASC` order: equal amounts
+// 250 Monday expenses in `date DESC, amount DESC, id ASC` order: equal amounts
 // in consecutive pairs, a future date first and a refund last.
 const allItems: ExpenseItem[] = Array.from({ length: 250 }, (_, i) => {
   const pair = Math.floor(i / 2);
   return {
     id: `item-${String(i).padStart(3, '0')}`,
-    date: pair === 0 ? '2027-01-04' : mondays[pair % mondays.length],
+    date: pair === 0 ? '2027-01-04' : mondays[Math.floor(i / 50)],
     periodName: 'Agosto 2026',
     categoryName: 'Hogar',
     description: `Gasto ${i + 1}`,
@@ -200,6 +200,14 @@ const allItemsCents = allItems.reduce((sum, item) => sum + item.amountCents, 0);
 export const itemsPages: ItemsResponse[] = [0, 100, 200].map((offset) => ({
   count: allItems.length,
   amountCents: allItemsCents,
+  categories: [
+    {
+      categoryId: '66666666-6666-4666-8666-666666666666',
+      categoryName: 'Hogar',
+      count: allItems.length,
+      amountCents: allItemsCents,
+    },
+  ],
   items: allItems.slice(offset, offset + 100),
   nextOffset: offset === 200 ? null : offset + 100,
 }));

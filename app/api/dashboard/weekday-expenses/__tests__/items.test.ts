@@ -20,10 +20,32 @@ const get = (query: string) =>
 
 const sentValues = () => mockSql.mock.calls.map(([, ...values]) => values);
 
+const CATEGORY_ID = '66666666-6666-4666-8666-666666666666';
+
+/** The amounts travel as text inside the JSON of the database. */
+const categoryRows = (count: number) => [
+  {
+    categoryId: CATEGORY_ID,
+    categoryName: 'Hogar',
+    count,
+    amountCents: '981230050',
+  },
+];
+
+const categories = (count: number) => [
+  {
+    categoryId: CATEGORY_ID,
+    categoryName: 'Hogar',
+    count,
+    amountCents: 981230050,
+  },
+];
+
 const rows = (total: number, size: number) =>
   Array.from({ length: size }, (_, i) => ({
     total_count: total,
     total_cents: '981230050',
+    categories: i === 0 ? categoryRows(total) : null,
     id: `e${i}`,
     date: '2026-08-31',
     period_name: 'Septiembre 2026',
@@ -44,7 +66,12 @@ const items = (size: number) =>
 
 /** What the database returns past the last expense. */
 const emptyPage = (total: number, cents: string) => [
-  { total_count: total, total_cents: cents, id: null },
+  {
+    total_count: total,
+    total_cents: cents,
+    categories: total === 0 ? [] : categoryRows(total),
+    id: null,
+  },
 ];
 
 beforeEach(() => {
@@ -73,6 +100,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
       expect(await response.json()).toEqual({
         count: 250,
         amountCents: 981230050,
+        categories: categories(250),
         items: items(size),
         nextOffset,
       });
@@ -103,6 +131,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
     expect(await response.json()).toEqual({
       count: 100,
       amountCents: 981230050,
+      categories: categories(100),
       items: items(100),
       nextOffset: null,
     });
@@ -116,6 +145,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
     expect(await response.json()).toEqual({
       count: 0,
       amountCents: 0,
+      categories: [],
       items: [],
       nextOffset: null,
     });
@@ -134,6 +164,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
     expect(await response.json()).toEqual({
       count: 1,
       amountCents: 981230050,
+      categories: categories(1),
       items: items(1),
       nextOffset: null,
     });
@@ -175,6 +206,7 @@ describe('GET /api/dashboard/weekday-expenses/items', () => {
     expect(await response.json()).toEqual({
       count: 250,
       amountCents: 981230050,
+      categories: categories(250),
       items: [],
       nextOffset: null,
     });

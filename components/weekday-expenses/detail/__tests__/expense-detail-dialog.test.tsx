@@ -22,6 +22,14 @@ const url = (offset: number, request: DetailRequest = monday) =>
 const single: ItemsResponse = {
   count: 1,
   amountCents: 5000000,
+  categories: [
+    {
+      categoryId: '66666666-6666-4666-8666-666666666666',
+      categoryName: 'Hogar',
+      count: 1,
+      amountCents: 5000000,
+    },
+  ],
   items: [
     {
       id: 'a',
@@ -129,6 +137,7 @@ it('names a date and says when it has no expenses', async () => {
   await fetchDouble.resolve(url(0, request), {
     count: 0,
     amountCents: 0,
+    categories: [],
     items: [],
     nextOffset: null,
   });
@@ -145,6 +154,7 @@ it('says that a day in total has no expenses', async () => {
   await fetchDouble.resolve(url(0), {
     count: 0,
     amountCents: 0,
+    categories: [],
     items: [],
     nextOffset: null,
   });
@@ -158,6 +168,9 @@ it('says that a day in total has no expenses', async () => {
   ).toBeInTheDocument();
   expect(dialog()).not.toHaveTextContent('No hay gastos para promediar');
   expect(rows()).toHaveLength(0);
+  expect(
+    screen.queryByRole('button', { name: 'Agrupar por categoría' })
+  ).not.toBeInTheDocument();
   expect(screen.queryByTestId('detail-average')).not.toBeInTheDocument();
 });
 
@@ -172,6 +185,7 @@ it('does not deny the expenses that an average leaves out', async () => {
   await fetchDouble.resolve(url(0, request), {
     count: 0,
     amountCents: 0,
+    categories: [],
     items: [],
     nextOffset: null,
   });
@@ -297,4 +311,52 @@ it('aborts a pending request when closed', async () => {
   await user.keyboard('{Escape}');
 
   expect(fetchDouble.aborted).toEqual([url(0)]);
+});
+
+it('switches between the totals by category and the detail', async () => {
+  const user = await open();
+  await fetchDouble.resolve(url(0), {
+    ...itemsPages[0],
+    // More than the 100 expenses received: the totals cover all of them.
+    categories: [
+      {
+        categoryId: '66666666-6666-4666-8666-666666666666',
+        categoryName: 'Hogar',
+        count: 249,
+        amountCents: 70000000,
+      },
+      {
+        categoryId: '77777777-7777-4777-8777-777777777777',
+        categoryName: 'Comida',
+        count: 1,
+        amountCents: 5000000,
+      },
+    ],
+  });
+
+  await user.click(
+    screen.getByRole('button', { name: 'Agrupar por categoría' })
+  );
+
+  expect(
+    rows().map((row) =>
+      Array.from(row.querySelectorAll('span'), (s) => plain(s.textContent))
+    )
+  ).toEqual([
+    ['Hogar', '$ 700.000', '249 gastos'],
+    ['Comida', '$ 50.000', '1 gasto'],
+  ]);
+  expect(
+    screen.queryByRole('button', { name: 'Mostrar más' })
+  ).not.toBeInTheDocument();
+
+  const back = screen.getByRole('button', { name: 'Ver detalle' });
+  expect(back).toHaveFocus();
+  await user.click(back);
+
+  expect(descriptions()).toEqual(
+    Array.from({ length: 100 }, (_, i) => `Gasto ${i + 1}`)
+  );
+  expect(more()).toBeInTheDocument();
+  expect(fetchDouble.calls).toEqual([url(0)]);
 });
